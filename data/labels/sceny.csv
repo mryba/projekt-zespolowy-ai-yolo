@@ -1,0 +1,13 @@
+scena,karta,wariant,plik,zbior,obiektow
+S1,FOD_01,4k,Karty obiektów FOD/FOD_01/raw_graphics/4k.jpg,train,1
+S1,FOD_01,stream,Karty obiektów FOD/FOD_01/raw_graphics/stream.jpg,train,1
+S2,FOD_02,4k,Karty obiektów FOD/FOD_02/raw_graphics/4k.jpg,val,2
+S2,FOD_02,stream,Karty obiektów FOD/FOD_02/raw_graphics/stream.jpg,val,2
+S3,FOD_03,4k,Karty obiektów FOD/FOD_03/raw_graphics/4K.jpg,train,2
+S3,FOD_03,stream,Karty obiektów FOD/FOD_03/raw_graphics/stream.jpg,train,2
+S4,FOD_04,4k,Karty obiektów FOD/FOD_04/raw_graphics/4K.jpg,train,2
+S4,FOD_04,stream,Karty obiektów FOD/FOD_04/raw_graphics/stream.jpg,train,2
+S5,FOD_05,4k,Karty obiektów FOD/FOD_05/raw_graphics/4K.jpg,train,1
+S5,FOD_05,stream,Karty obiektów FOD/FOD_05/raw_graphics/stream.jpg,train,1
+S6,FOD_06/FOD_07,4k,Karty obiektów FOD/FOD_06/raw_graphics/4K.jpg,test,2
+S6,FOD_06/FOD_07,stream,Karty obiektów FOD/FOD_06/raw_graphics/stream.jpg,test,2

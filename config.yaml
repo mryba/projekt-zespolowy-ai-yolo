@@ -3,14 +3,32 @@ seed: 42                      # powtarzalność podziału i treningu
 
 paths:
   raw_images: data/raw        # surowe zdjęcia (poza gitem)
-  labels: data/labels         # etykiety w formacie YOLO (poza gitem)
+  labels: data/labels         # etykiety YOLO (.txt) i opis scen sceny.csv (w gicie)
+  scenes: data/labels/sceny.csv      # scena -> plik w materiałach, zbiór train/val/test
   splits: data/splits         # listy train/val/test (poza gitem)
+  dataset: data/dataset       # zbiór YOLO zbudowany z materiałów i etykiet (poza gitem)
+  tiles: data/dataset_kafelki # kafelki do treningu (poza gitem)
+  runs: runs                  # wagi i wykresy z treningu (poza gitem)
   results: results            # CSV i obrazy z detekcjami (poza gitem)
   source_materials: materialy-pasa   # materiały prowadzącego (poza gitem)
 
 data:
   split_unit: object          # dzielimy po obiekcie/scenie (FOD_xx), nie po zdjęciu
   split_ratio: {train: 0.6, val: 0.2, test: 0.2}
+
+tiles:                        # obiekty mają 9-37 px na zdjęciu 3840 px, więc tniemy zamiast zmniejszać
+  size: 640                   # bok kafelka w pikselach (pełna rozdzielczość)
+  step: 512                   # krok przesunięcia; zakładka 128 px, żeby obiekt na krawędzi nie zginął
+  min_visible: 0.5            # obiekt liczy się w kafelku, gdy widać co najmniej połowę jego ramki
+  negatives_per_positive: 3   # w treningu: na każdy kafelek z obiektem 3 losowe kafelki z samym tłem
+
+train:                        # trening próbny na kafelkach
+  name: proba1_kafelki        # nazwa przebiegu (katalog w runs/)
+  epochs: 40
+  batch: 8
+  imgsz: 640                  # równe rozmiarowi kafelka
+  patience: 20                # zatrzymanie, gdy walidacja nie poprawia się przez 20 epok
+  device: cpu                 # cpu / mps (Mac) / 0 (GPU NVIDIA)
 
 detect:                       # poziom 1: anomalia, jedna klasa
   model: yolo11n.pt           # mały model, wstępnie wytrenowany (transfer learning)
@@ -25,3 +43,4 @@ classify:                     # poziom 2: mały eksperyment na grubych kategoria
 
 experiment:
   conf_sweep: [0.05, 0.10, 0.25, 0.50, 0.75]
+  nms_iou: 0.5                # łączenie powtórzonych wykryć z zachodzących na siebie kafelków

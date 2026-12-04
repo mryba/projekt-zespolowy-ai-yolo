@@ -2,8 +2,15 @@
 materialy-pasa/
 data/*
 !data/README.md
+# etykiety (same współrzędne, bez zdjęć) i opis scen trafiają do repo
+!data/labels/
 results/*
 !results/.gitkeep
+# z treningu próbnego tylko podsumowania liczbowe (bez wag i obrazów)
+!results/proba1_kafelki/
+results/proba1_kafelki/*
+!results/proba1_kafelki/ocena_test.csv
+!results/proba1_kafelki/results.csv
 runs/
 # wagi modeli
 *.pt

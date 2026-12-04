@@ -56,11 +56,13 @@ Materiały pochodzą z trzech źródeł (katalog `materialy-pasa/`, poza repozyt
 - **Zdjęcia obiektów na pasie** (ground truth): 33 zdjęcia z telefonów, z bliska.
 - **Zdjęcia obiektów z miarką**: 22 zdjęcia z aparatu wraz z opisem i wymiarami obiektów (`lista_fod.docx`).
 
-Obiektów jest 22 (`FOD_01`–`FOD_22`). Zdjęcia nie zawierają adnotacji (ramek), a w plikach z drona nie ma metadanych o pozycji ani wysokości. Adnotacje ani dodatkowe materiały nie zostaną udostępnione, dlatego ramki wokół obiektów przygotowujemy samodzielnie. Format danych roboczych opisuje [data/README.md](data/README.md).
+Obiektów jest 22 (`FOD_01`–`FOD_22`). Zdjęcia nie zawierają adnotacji (ramek), a w plikach z drona nie ma metadanych o pozycji ani wysokości, dlatego ramki wokół obiektów przygotowujemy samodzielnie. Etykiety dla 6 kadrów z drona (10 obiektów; FOD_06 i FOD_07 to ten sam kadr) są w `data/labels/`. Format i sposób przygotowania opisuje [data/README.md](data/README.md).
 
 ## Status
 
-Szkielet projektu: struktura, konfiguracja i notebook z opisem sekcji. Funkcje w `src/` są na razie szkicami (`TODO`), trening i wyniki jeszcze nie powstały.
+- Szkielet projektu, konfiguracja i notebook z przebiegiem od danych do wyników na modelu bazowym.
+- Etykiety dla zdjęć z drona i trening próbny YOLO na kafelkach (sekcja „Trening próbny” poniżej). Na scenie testowej douczony model wskazuje oba obiekty (jeden z IoU 0,75, drugi z ramką za szeroką, IoU 0,37), a model bazowy nie wskazuje żadnego. To wynik na jednej scenie z dwoma obiektami: sprawdza działanie przebiegu, nie mierzy skuteczności.
+- Do zrobienia: więcej danych, ewaluacja na poziomie obrazu, wykres precision/recall, rozpoznawanie grubych kategorii.
 
 ## Uruchomienie
 
@@ -149,6 +151,23 @@ jupyter notebook notebooks\projekt_yolo.ipynb
 jupyter nbconvert --to notebook --execute notebooks/projekt_yolo.ipynb --output-dir /tmp
 ```
 
+## Trening próbny (etykiety → wyniki)
+
+Obiekty mają od 9 do 37 px na zdjęciu 3840×2160. Po zmniejszeniu całego zdjęcia do rozmiaru wejścia modelu znikałyby, dlatego zdjęcia tniemy na kafelki 640×640 w pełnej rozdzielczości (z zakładką 128 px) i na nich trenujemy oraz wykrywamy. Parametry są w `config.yaml` (sekcje `tiles` i `train`).
+
+Wymagane: materiały w `materialy-pasa/` i aktywne środowisko `.venv`. Komendy z katalogu głównego projektu:
+
+| Krok | Komenda | Wynik |
+|---|---|---|
+| 1. Zbiór | `python -m src.pipeline zbior` | `data/dataset/`: zdjęcia z materiałów i etykiety z `data/labels/`, podział train/val/test po scenie |
+| 2. Kafelki | `python -m src.pipeline kafelki` | `data/dataset_kafelki/`: kafelki z przeliczonymi ramkami |
+| 3. Trening | `python -m src.pipeline trening` | `runs/proba1_kafelki/weights/best.pt` i wykresy przebiegu |
+| 4. Ocena | `python -m src.pipeline ocena` | `results/proba1_kafelki/ocena_test.csv`: TP, FP, FN, IoU, precision, recall i F1 na scenie testowej dla kolejnych progów pewności oraz dla modelu bazowego |
+
+`python -m src.pipeline wszystko` wykonuje kroki 1–4 po kolei. Trening na CPU trwa kilkadziesiąt minut; na Macu z Apple Silicon można ustawić `device: mps` w `config.yaml`.
+
+Jeśli projekt leży w folderze synchronizowanym z iCloud (np. `Documents` na macOS), odczyt plików potrafi zwolnić trening wielokrotnie. Najlepiej trzymać repozytorium poza takim folderem albo włączyć „Zachowaj pobrane” dla jego katalogu.
+
 ## Struktura repozytorium
 
 | Ścieżka | Zawartość |
@@ -157,8 +176,9 @@ jupyter nbconvert --to notebook --execute notebooks/projekt_yolo.ipynb --output-
 | `requirements.txt` | zależności |
 | `scripts/` | skrypty uruchomieniowe: `uruchom.sh` (macOS, Linux) i `uruchom.bat` (Windows) |
 | `notebooks/projekt_yolo.ipynb` | notebook z całym przebiegiem (9 sekcji) |
-| `src/` | kod: `data`, `detect`, `classify`, `report`, `evaluate`, `experiment`, `config` |
-| `data/`, `results/` | dane i wyniki, poza gitem |
+| `src/` | kod: `data`, `detect`, `classify`, `report`, `evaluate`, `experiment`, `config`; `pipeline` uruchamia trening próbny krok po kroku |
+| `data/labels/` | etykiety YOLO i opis scen (`sceny.csv`) |
+| `data/`, `results/` | pozostałe dane i wyniki, poza gitem; z wyników w gicie są tylko podsumowania liczbowe treningu próbnego |
 | `docs/` | dokumentacja projektu (poniżej) |
 
 ## Dokumentacja

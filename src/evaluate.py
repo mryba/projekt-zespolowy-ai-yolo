@@ -6,8 +6,10 @@ Priorytet: wysoki recall (nie przeoczyć obiektu), nawet kosztem fałszywych ala
 """
 from __future__ import annotations
 
+Box = tuple[float, float, float, float]
 
-def iou(box_a: tuple[float, float, float, float], box_b: tuple[float, float, float, float]) -> float:
+
+def iou(box_a: Box, box_b: Box) -> float:
     """Intersection over Union dwóch ramek (x1, y1, x2, y2)."""
     ax1, ay1, ax2, ay2 = box_a
     bx1, by1, bx2, by2 = box_b
@@ -19,10 +21,31 @@ def iou(box_a: tuple[float, float, float, float], box_b: tuple[float, float, flo
 
 
 def image_level_metrics(predictions, ground_truth) -> dict:
-    """TODO: TP/FP/TN/FN, precision, recall, F1 dla decyzji „jest obiekt / nie ma"."""
+    """TODO: TP/FP/TN/FN, precision, recall, F1 dla decyzji „jest obiekt / nie ma”."""
     raise NotImplementedError("TODO: metryki na poziomie obrazu")
 
 
-def localization_metrics(predictions, ground_truth, iou_threshold: float) -> dict:
-    """TODO: dopasowanie ramek po IoU i metryki lokalizacji."""
-    raise NotImplementedError("TODO: metryki lokalizacji")
+def match_boxes(predicted: list[Box], ground_truth: list[Box], iou_threshold: float) -> dict:
+    """Dopasowuje ramki po IoU: każdej prawdziwej ramce najlepsze jeszcze wolne wykrycie.
+
+    TP: obiekt znaleziony z IoU >= progu. FN: obiekt przeoczony (lub ramka za mało dokładna).
+    FP: wykrycie, które nie pasuje do żadnego obiektu.
+    """
+    used, best_ious = set(), []
+    for gt in ground_truth:
+        candidates = [(iou(p, gt), i) for i, p in enumerate(predicted) if i not in used]
+        best_iou, best_i = max(candidates, default=(0.0, None))
+        if best_i is not None and best_iou >= iou_threshold:
+            used.add(best_i)
+        best_ious.append(round(best_iou, 3))
+    tp = len(used)
+    return {"iou": best_ious, "TP": tp, "FP": len(predicted) - tp, "FN": len(ground_truth) - tp}
+
+
+def localization_metrics(predictions: list[Box], ground_truth: list[Box], iou_threshold: float) -> dict:
+    """Dopasowanie ramek po IoU oraz precision, recall i F1 lokalizacji."""
+    m = match_boxes(predictions, ground_truth, iou_threshold)
+    precision = m["TP"] / (m["TP"] + m["FP"]) if m["TP"] + m["FP"] else 0.0
+    recall = m["TP"] / (m["TP"] + m["FN"]) if m["TP"] + m["FN"] else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {**m, "precision": round(precision, 3), "recall": round(recall, 3), "F1": round(f1, 3)}
