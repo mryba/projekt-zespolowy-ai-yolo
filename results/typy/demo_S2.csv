@@ -1,0 +1,5 @@
+zdjecie,x1,y1,x2,y2,pewnosc_wykrycia,status,typ,najlepsza,pewnosc_typu
+S2_4k.jpg,1196.3,2068.9,1222.9,2099.1,0.7992,rozpoznany,drewno,drewno,0.6999
+S2_4k.jpg,285.9,1079.2,310.8,1104.3,0.6194,rozpoznany,kamień,kamień,0.7445
+S2_stream.jpg,286.7,1079.0,310.9,1104.6,0.6277,rozpoznany,kamień,kamień,0.8194
+S2_stream.jpg,1196.5,2068.6,1227.8,2101.4,0.6023,rozpoznany,materiał,materiał,0.9999

@@ -14,13 +14,12 @@ if not exist ".venv" (
   if errorlevel 1 goto blad
 )
 
-call .venv\Scripts\activate.bat
 echo Instaluje zaleznosci ^(pierwsze uruchomienie moze potrwac^) ...
-pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -q -r requirements.txt
 if errorlevel 1 goto blad
 
 echo Uruchamiam notebook ...
-jupyter notebook notebooks\projekt_yolo.ipynb
+.venv\Scripts\python.exe -m notebook notebooks\projekt_yolo.ipynb
 goto koniec
 
 :blad

@@ -18,7 +18,7 @@ Projekt rozwijamy w dwóch warstwach:
 W zakresie projektu:
 
 - Wykrywanie [obiektu obcego](docs/slownik.md#fod-obiekt-obcy) na zdjęciu pasa startowego modelem [YOLO](docs/slownik.md#yolo), z jedną klasą „obiekt obcy”.
-- Eksperyment rozpoznawania na grubych kategoriach (poziom 2): kilka szerokich kategorii materiału lub typu przedmiotu zamiast pojedynczych klas, na wycinkach wykrytych obiektów. Eksperyment jest mały i dobrany do obecnego zbioru danych, a jego wyniki mają charakter orientacyjny.
+- Eksperyment rozpoznawania na grubych kategoriach (poziom 2): kilka szerokich kategorii materiału lub typu przedmiotu zamiast pojedynczych klas, na oknach wokół wykrytych obiektów. Eksperyment jest mały i dobrany do obecnego zbioru danych, a jego wyniki mają charakter orientacyjny.
 - Podstawową jednostką analizy jest pojedynczy obraz: zdjęcie albo klatka wyodrębniona z nagrania.
 - Wynik detekcji: ramka wokół obiektu, pewność, zapis do CSV oraz obrazy z naniesionymi ramkami.
 - Położenie obiektu: identyfikator zdjęcia i ramka w pikselach.
@@ -56,13 +56,18 @@ Materiały pochodzą z trzech źródeł (katalog `materialy-pasa/`, poza repozyt
 - **Zdjęcia obiektów na pasie** (ground truth): 33 zdjęcia z telefonów, z bliska.
 - **Zdjęcia obiektów z miarką**: 22 zdjęcia z aparatu wraz z opisem i wymiarami obiektów (`lista_fod.docx`).
 
-Obiektów jest 22 (`FOD_01`–`FOD_22`). Zdjęcia nie zawierają adnotacji (ramek), a w plikach z drona nie ma metadanych o pozycji ani wysokości, dlatego ramki wokół obiektów przygotowujemy samodzielnie. Etykiety dla 6 kadrów z drona (10 obiektów; FOD_06 i FOD_07 to ten sam kadr) są w `data/labels/`. Format i sposób przygotowania opisuje [data/README.md](data/README.md).
+Obiektów jest 22 (`FOD_01`–`FOD_22`). Zdjęcia nie zawierają adnotacji (ramek), a w plikach z drona nie ma metadanych o pozycji ani wysokości, dlatego ramki wokół obiektów przygotowujemy samodzielnie. Etykiety dla 6 kadrów z drona (11 obiektów; FOD_06 i FOD_07 to ten sam kadr) są w `data/labels/`. Format i sposób przygotowania opisuje [data/README.md](data/README.md).
 
 ## Status
 
-- Szkielet projektu, konfiguracja i notebook z przebiegiem od danych do wyników na modelu bazowym.
-- Etykiety dla zdjęć z drona i trening próbny YOLO na kafelkach (sekcja „Trening próbny” poniżej). Na scenie testowej douczony model wskazuje oba obiekty (jeden z IoU 0,75, drugi z ramką za szeroką, IoU 0,37), a model bazowy nie wskazuje żadnego. To wynik na jednej scenie z dwoma obiektami: sprawdza działanie przebiegu, nie mierzy skuteczności.
-- Do zrobienia: więcej danych, ewaluacja na poziomie obrazu, wykres precision/recall, rozpoznawanie grubych kategorii.
+- Szkielet projektu, konfiguracja i notebook z przebiegiem od danych do wyników modelu bazowego i douczonego.
+- Etykiety bez cienia dla 6 scen z drona (11 obiektów) i trening YOLO na kafelkach. Próg pewności 0,5 wybrano na walidacji.
+- Ocena końcowa na jednej scenie testowej z 2 obiektami: na zdjęciu 4K model douczony znalazł jeden (precision 1,0, recall 0,5), a bazowy żadnego. Na zdjęciu ze strumienia żaden model nic nie znalazł. Wynik jest orientacyjny; szczegóły i ograniczenia: [docs/metoda_i_eksperyment.md](docs/metoda_i_eksperyment.md).
+- Własne warianty zdjęć (przekształcenia i wklejone przedmioty) nie poprawiły wyniku: na walidacji najlepszy zestaw dorównał odniesieniu, a na scenie testowej nie znalazł żadnego z 2 przedmiotów. Model był niedouczony (6 epok zamiast 40 przy tej samej liczbie kroków), więc wynik nie przekreśla metody.
+- Rozpoznawanie typu w 5 szerokich kategoriach działa, ale nie jest lepsze od zgadywania: 2 z 9 przedmiotów na zdjęciach 4K wobec 3 z 9 przy odpowiadaniu zawsze „plastik”.
+- Dalszy krok: powtórzyć trening na mocniejszym sprzęcie (GPU) i większej liczbie zdjęć, z nową sceną testową.
+- Wyniki `results/proba1_kafelki/` są próbne: próg sprawdzano tam na scenie testowej.
+- Do zrobienia: więcej danych, ewaluacja na poziomie obrazu.
 
 ## Uruchomienie
 
@@ -145,26 +150,60 @@ jupyter notebook notebooks\projekt_yolo.ipynb
 
 - Jeśli przeglądarka się nie otworzy, należy skopiować adres `http://localhost:8888/...?token=...` z terminala.
 - Wyłączenie środowiska: `deactivate`. Przy kolejnym uruchomieniu wystarczy aktywacja (krok 2) i krok 4, instalacji nie powtarzamy.
+- Instrukcja krok po kroku, VS Code i typowe problemy: [docs/uruchomienie_notebooka.md](docs/uruchomienie_notebooka.md).
 - Sprawdzenie bez przeglądarki:
 
 ```bash
 jupyter nbconvert --to notebook --execute notebooks/projekt_yolo.ipynb --output-dir /tmp
 ```
 
-## Trening próbny (etykiety → wyniki)
+## Trening i ocena (etykiety → wyniki)
 
-Obiekty mają od 9 do 37 px na zdjęciu 3840×2160. Po zmniejszeniu całego zdjęcia do rozmiaru wejścia modelu znikałyby, dlatego zdjęcia tniemy na kafelki 640×640 w pełnej rozdzielczości (z zakładką 128 px) i na nich trenujemy oraz wykrywamy. Parametry są w `config.yaml` (sekcje `tiles` i `train`).
+Dłuższy bok obiektu ma od 11 do 35 px na zdjęciu 3840×2160. Po zmniejszeniu całego zdjęcia do rozmiaru wejścia modelu znikałyby, dlatego zdjęcia tniemy na kafelki 640×640 w pełnej rozdzielczości (z zakładką 128 px) i na nich trenujemy oraz wykrywamy. Parametry są w `config.yaml` (sekcje `tiles` i `train`).
 
 Wymagane: materiały w `materialy-pasa/` i aktywne środowisko `.venv`. Komendy z katalogu głównego projektu:
 
 | Krok | Komenda | Wynik |
 |---|---|---|
+| 0. Podgląd etykiet | `python -m src.pipeline podglad` | `results/podglad_etykiet/`: powiększenie każdej ramki |
 | 1. Zbiór | `python -m src.pipeline zbior` | `data/dataset/`: zdjęcia z materiałów i etykiety z `data/labels/`, podział train/val/test po scenie |
 | 2. Kafelki | `python -m src.pipeline kafelki` | `data/dataset_kafelki/`: kafelki z przeliczonymi ramkami |
-| 3. Trening | `python -m src.pipeline trening` | `runs/proba1_kafelki/weights/best.pt` i wykresy przebiegu |
-| 4. Ocena | `python -m src.pipeline ocena` | `results/proba1_kafelki/ocena_test.csv`: TP, FP, FN, IoU, precision, recall i F1 na scenie testowej dla kolejnych progów pewności oraz dla modelu bazowego |
+| 3. Trening | `python -m src.pipeline trening` | `runs/<nazwa>/weights/best.pt` i wykresy przebiegu |
+| 4. Próg | `python -m src.pipeline prog` | `results/<nazwa>/prog_walidacja.csv` i `prog.json`: tabela progów na walidacji i wybrany próg |
+| 5. Ocena końcowa | `python -m src.pipeline ocena` | `results/<nazwa>/ocena_koncowa.csv`: wynik modelu douczonego i bazowego na scenie testowej |
 
-`python -m src.pipeline wszystko` wykonuje kroki 1–4 po kolei. Trening na CPU trwa kilkadziesiąt minut; na Macu z Apple Silicon można ustawić `device: mps` w `config.yaml`.
+`<nazwa>` to `train.name` z `config.yaml`. `python -m src.pipeline wszystko` wykonuje kroki 1–4. Ocenę końcową uruchamia się osobno i tylko raz: gdy wynik istnieje, kroki 3–5 odmawiają pracy, a nowy przebieg wymaga innej nazwy. Obecny przebieg `ocena1_bez_cienia` jest zamknięty. Trening na CPU trwał ok. 15 minut (MacBook, 8 rdzeni); na Macu z Apple Silicon można ustawić `device: mps` w `config.yaml`.
+
+### Własne warianty zdjęć
+
+`<zestaw>` to `przeksztalcenia` albo `wklejki`. Ustawienia są w `config.yaml` (sekcja `augment`), wyniki trafiają do `results/aug_<zestaw>/`.
+
+| Krok | Komenda | Wynik |
+|---|---|---|
+| 1. Wycinki | `python -m src.pipeline wycinki` | `results/podglad_wariantow/wycinki.png`: przedmioty wycięte według `data/labels/wycinki.csv` |
+| 2. Warianty | `python -m src.pipeline warianty --zestaw <zestaw>` | `data/warianty/<zestaw>/` i podgląd w `results/podglad_wariantow/` |
+| 3. Akceptacja | `python -m src.pipeline zatwierdz --zestaw <zestaw>` | zgoda na trening po obejrzeniu podglądu; zmiana zestawu ją unieważnia |
+| 4. Trening | `kafelki`, `trening` i `prog` z opcją `--zestaw <zestaw>` | jak wyżej, dla wybranego zestawu |
+| 5. Porównanie | `python -m src.pipeline porownanie` | `results/porownanie_wariantow.csv`: wszystkie przebiegi i zestaw wybrany na walidacji |
+| 6. Ocena | `python -m src.pipeline ocena --zestaw <wybrany>` | jednorazowa ocena na scenie testowej; potem ponownie `porownanie` |
+
+Ocena zestawu `wklejki` już się odbyła, więc krok 6 odmawia pracy.
+
+### Rozpoznawanie typu
+
+Ustawienia są w `config.yaml` (sekcja `classify`). `enabled: false` wyłącza typ, a obiekt ma wtedy status „wykryty”.
+
+| Krok | Komenda | Wynik |
+|---|---|---|
+| 1. Obrazki | `python -m src.pipeline typy_dane` | `data/typy/` i podgląd w `results/podglad_typow/` |
+| 2. Akceptacja | `python -m src.pipeline typy_zatwierdz` | zgoda na naukę po obejrzeniu podglądu |
+| 3. Nauka | `python -m src.pipeline typy_trening` | `runs/typy_<model>/`: 9 modeli do oceny i `demo` |
+| 4. Ocena | `python -m src.pipeline typy_ocena` | `results/typy/ocena_typow.csv` i `podsumowanie.csv` |
+| 5. Demonstracja | `python -m src.pipeline typy_demo` | `results/typy/demo_S2.csv` i obrazy w `results/podglad_typow/` |
+
+Ocena typów już się odbyła, więc kroki 1–4 odmawiają pracy. Nowa ocena wymaga innego `classify.run_prefix`.
+
+Testy: `python -m pytest`. Nie potrzebują materiałów ani wag modelu.
 
 Jeśli projekt leży w folderze synchronizowanym z iCloud (np. `Documents` na macOS), odczyt plików potrafi zwolnić trening wielokrotnie. Najlepiej trzymać repozytorium poza takim folderem albo włączyć „Zachowaj pobrane” dla jego katalogu.
 
@@ -176,12 +215,14 @@ Jeśli projekt leży w folderze synchronizowanym z iCloud (np. `Documents` na ma
 | `requirements.txt` | zależności |
 | `scripts/` | skrypty uruchomieniowe: `uruchom.sh` (macOS, Linux) i `uruchom.bat` (Windows) |
 | `notebooks/projekt_yolo.ipynb` | notebook z całym przebiegiem (9 sekcji) |
-| `src/` | kod: `data`, `detect`, `classify`, `report`, `evaluate`, `experiment`, `config`; `pipeline` uruchamia trening próbny krok po kroku |
-| `data/labels/` | etykiety YOLO i opis scen (`sceny.csv`) |
-| `data/`, `results/` | pozostałe dane i wyniki, poza gitem; z wyników w gicie są tylko podsumowania liczbowe treningu próbnego |
+| `src/` | kod: `data`, `augment`, `detect`, `type_data`, `classify`, `report`, `evaluate`, `experiment`, `config`; `pipeline` uruchamia trening i ocenę krok po kroku |
+| `tests/` | testy pytest |
+| `data/labels/` | etykiety YOLO, opis scen (`sceny.csv`), przegląd ramek (`przeglad.csv`) i obrysy przedmiotów do wklejania (`wycinki.csv`, `wycinki_typy.csv`) |
+| `data/`, `results/` | pozostałe dane i wyniki, poza gitem; z wyników w gicie są tylko podsumowania liczbowe przebiegów |
 | `docs/` | dokumentacja projektu (poniżej) |
 
 ## Dokumentacja
 
 - [docs/slownik.md](docs/slownik.md): słownik pojęć z formalnymi definicjami i bibliografią.
 - [docs/metoda_i_eksperyment.md](docs/metoda_i_eksperyment.md): zarys metody i eksperymentu.
+- [docs/uruchomienie_notebooka.md](docs/uruchomienie_notebooka.md): jak uruchomić notebook.

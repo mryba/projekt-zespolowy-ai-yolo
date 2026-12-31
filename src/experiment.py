@@ -1,7 +1,6 @@
 """Eksperyment: wpływ progu pewności na liczbę poprawnych i błędnych wykryć.
 
-Zapisuje wyniki w jednym, wspólnym formacie, żeby dało się porównać YOLO z innymi
-metodami na tym samym podziale testowym.
+Próg wybieramy na zbiorze walidacyjnym. Zbiór testowy służy do jednej, końcowej oceny.
 """
 from __future__ import annotations
 
@@ -12,34 +11,74 @@ import pandas as pd
 
 from src.config import ROOT
 from src.data import read_yolo_labels
-from src.detect import detect_image, detect_tiled
-from src.evaluate import localization_metrics
+from src.detect import detect_tiled
+from src.evaluate import localization_metrics, scores
 
 
-def sweep_confidence(model, test_images: list[Path], thresholds: list[float], cfg: dict,
-                     baseline=None) -> pd.DataFrame:
-    """Dla każdego zdjęcia testowego i każdego progu: TP/FP/FN, IoU, precision, recall, F1.
+def load_example(path: Path, cfg: dict) -> tuple:
+    """Zdjęcie i ramki z jego etykiety."""
+    image = cv2.imread(str(path))
+    if image is None:
+        raise ValueError(f"Nie można odczytać zdjęcia {path}")
+    height, width = image.shape[:2]
+    return image, read_yolo_labels(ROOT / cfg["paths"]["labels"] / f"{path.stem}.txt", width, height)
 
-    `model` to model douczony (detekcja kafelkami). `baseline` to opcjonalnie model bez douczania
-    (detekcja na całym zdjęciu), oceniany przy najniższym progu jako punkt odniesienia.
-    """
-    labels_dir = ROOT / cfg["paths"]["dataset"] / "labels" / "test"
-    iou_thr = cfg["detect"]["iou_threshold"]
-    rows = []
-    for path in test_images:
-        image = cv2.imread(str(path))
-        height, width = image.shape[:2]
-        gt = read_yolo_labels(labels_dir / f"{path.stem}.txt", width, height)
-        # jedna detekcja przy najniższym progu, wyższe progi to filtr tych samych wykryć
+
+def sweep_confidence(model, images: list[Path], thresholds: list[float], cfg: dict) -> pd.DataFrame:
+    """TP, FP i FN zsumowane ze wszystkich zdjęć oraz miary, po jednym wierszu na próg."""
+    totals = {threshold: [0, 0, 0] for threshold in thresholds}
+    objects: dict[str, int] = {}
+    for path in images:
+        image, truth = load_example(path, cfg)
+        scene = path.stem.rsplit("_", 1)[0]
+        objects[scene] = max(objects.get(scene, 0), len(truth))
         detections = detect_tiled(model, image, path.name, min(thresholds), cfg)
-        for thr in thresholds:
-            boxes = [d.box for d in detections if d.confidence >= thr]
-            rows.append({"zdjecie": path.name, "model": "douczony", "prog": thr, "wykryc": len(boxes),
-                         **localization_metrics(boxes, gt, iou_thr)})
-        if baseline is not None:
-            boxes = [d.box for d in detect_image(baseline, str(path), min(thresholds), cfg["detect"]["imgsz"])]
-            rows.append({"zdjecie": path.name, "model": "bazowy", "prog": min(thresholds), "wykryc": len(boxes),
-                         **localization_metrics(boxes, gt, iou_thr)})
+        for threshold in thresholds:
+            boxes = [d.box for d in detections if d.confidence >= threshold]
+            result = localization_metrics(boxes, truth, cfg["detect"]["iou_threshold"])
+            for index, key in enumerate(("TP", "FP", "FN")):
+                totals[threshold][index] += result[key]
+    return pd.DataFrame([{"prog": threshold, "TP": tp, "FP": fp, "FN": fn, **scores(tp, fp, fn),
+                          "scen": len(objects), "obiektow": sum(objects.values())}
+                         for threshold, (tp, fp, fn) in totals.items()])
+
+
+def select_threshold(table: pd.DataFrame) -> float | None:
+    """Najwyższy recall, potem precision, potem wyższy próg. None, gdy nie ma żadnego trafienia."""
+    hits = table[table["TP"] > 0]
+    if hits.empty:
+        return None
+    ranking = [(row.TP / (row.TP + row.FN), row.TP / (row.TP + row.FP), row.prog) for row in hits.itertuples()]
+    return float(max(ranking)[2])
+
+
+def compare_runs(rows: list[dict]) -> pd.DataFrame:
+    """Tabela przebiegów z zaznaczonym zestawem wariantów wybranym na walidacji.
+
+    Kolejność: recall, precision, a przy remisie wcześniejszy, czyli prostszy zestaw. Przebieg `brak`
+    jest tylko punktem odniesienia. Zestaw bez progu nie może zostać wybrany.
+    """
+    table, ranking = [], []
+    for index, row in enumerate(rows):
+        tp, fp, fn = row["val_TP"], row["val_FP"], row["val_FN"]
+        table.append({**row, **{f"val_{key}": value for key, value in scores(tp, fp, fn).items()}, "wybrany": False})
+        if row["zestaw"] != "brak" and row["prog"] is not None and tp:
+            ranking.append((tp / (tp + fn), tp / (tp + fp), -index))
+    if ranking:
+        table[-max(ranking)[2]]["wybrany"] = True
+    return pd.DataFrame(table)
+
+
+def final_evaluation(models: dict, images: list[Path], threshold: float, cfg: dict) -> pd.DataFrame:
+    """Ocena każdego modelu na tych samych zdjęciach, z jednym progiem i tym samym sposobem wykrywania."""
+    rows = []
+    for path in images:
+        image, truth = load_example(path, cfg)
+        for name, model in models.items():
+            boxes = [d.box for d in detect_tiled(model, image, path.name, threshold, cfg)]
+            rows.append({"zdjecie": path.name, "model": name, "prog": threshold, "wykryc": len(boxes),
+                         **localization_metrics(boxes, truth, cfg["detect"]["iou_threshold"]),
+                         "scen": 1, "obiektow": len(truth)})
     return pd.DataFrame(rows)
 
 

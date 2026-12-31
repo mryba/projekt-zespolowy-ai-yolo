@@ -1,0 +1,4 @@
+zestaw,przebieg,zdjec,scen,przedmiotow,kafelkow,epoki_plan,krokow_plan,krokow_wykonane,prog,val_TP,val_FP,val_FN,test_4k_TP,test_4k_FP,test_4k_FN,test_4k_precision,test_4k_recall,test_4k_F1,test_stream_TP,test_stream_FP,test_stream_FN,test_stream_precision,test_stream_recall,test_stream_F1,val_precision,val_recall,val_F1,wybrany
+brak,ocena1_bez_cienia,8,4,4,96,40,480,480,0.5,4,0,2,1.0,0.0,1.0,1.0,0.5,0.667,0.0,0.0,2.0,0.0,0.0,0.0,1.0,0.667,0.8,False
+przeksztalcenia,aug_przeksztalcenia,32,4,4,392,10,490,490,0.25,4,2,2,,,,,,,,,,,,,0.667,0.667,0.667,False
+wklejki,aug_wklejki,32,4,14,604,6,456,456,0.25,4,0,2,0.0,0.0,2.0,0.0,0.0,0.0,0.0,0.0,2.0,0.0,0.0,0.0,1.0,0.667,0.8,True

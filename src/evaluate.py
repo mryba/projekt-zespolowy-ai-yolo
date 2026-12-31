@@ -42,10 +42,15 @@ def match_boxes(predicted: list[Box], ground_truth: list[Box], iou_threshold: fl
     return {"iou": best_ious, "TP": tp, "FP": len(predicted) - tp, "FN": len(ground_truth) - tp}
 
 
+def scores(tp: int, fp: int, fn: int) -> dict:
+    """Precision, recall i F1 z liczby trafień, fałszywych alarmów i przeoczeń."""
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {"precision": round(precision, 3), "recall": round(recall, 3), "F1": round(f1, 3)}
+
+
 def localization_metrics(predictions: list[Box], ground_truth: list[Box], iou_threshold: float) -> dict:
     """Dopasowanie ramek po IoU oraz precision, recall i F1 lokalizacji."""
     m = match_boxes(predictions, ground_truth, iou_threshold)
-    precision = m["TP"] / (m["TP"] + m["FP"]) if m["TP"] + m["FP"] else 0.0
-    recall = m["TP"] / (m["TP"] + m["FN"]) if m["TP"] + m["FN"] else 0.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {**m, "precision": round(precision, 3), "recall": round(recall, 3), "F1": round(f1, 3)}
+    return {**m, **scores(m["TP"], m["FP"], m["FN"])}

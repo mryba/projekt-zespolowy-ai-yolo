@@ -9,3 +9,4 @@ matplotlib>=3.7       # wykresy (krzywa precision/recall, próg pewności)
 scikit-learn>=1.3     # metryki pomocnicze i podział danych
 jupyter>=1.0          # notebook
 nbconvert>=7.0        # uruchomienie notebooka z linii poleceń (weryfikacja)
+pytest>=8.0

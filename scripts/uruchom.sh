@@ -19,11 +19,8 @@ if [ ! -d .venv ]; then
   "$PY" -m venv .venv
 fi
 
-# shellcheck disable=SC1091
-source .venv/bin/activate
-
 echo "Instaluję zależności (pierwsze uruchomienie może potrwać)..."
-pip install -r requirements.txt
+.venv/bin/python -m pip install -q -r requirements.txt
 
 echo "Uruchamiam notebook..."
-exec jupyter notebook notebooks/projekt_yolo.ipynb
+exec .venv/bin/python -m notebook notebooks/projekt_yolo.ipynb
