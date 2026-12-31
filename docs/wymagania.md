@@ -18,10 +18,10 @@ Program analizuje zdjęcia lub wybrane klatki nagrań pasa startowego i wskazuje
 | W-01 | Wczytanie zdjęć i etykiet, konfiguracja parametrów w pliku | ✅ | `config.yaml`, `data/labels/` |
 | W-02 | Douczenie gotowego modelu YOLO na jednej klasie „obiekt obcy” | 🟡 | przebieg `ocena1_bez_cienia`: 6 scen, 11 obiektów |
 | W-03 | Wynik detekcji: zdjęcie, ramka w pikselach, pewność | ✅ | `src/detect.py` |
-| W-04 | Zapis detekcji do CSV i obrazów z ramkami | 🟡 | działa w notebooku dla modelu bazowego; `save_detections` do napisania |
+| W-04 | Zapis detekcji do CSV i obrazów z ramkami | 🟡 | działa w notebooku dla modelu bazowego i douczonego; `save_detections` do napisania |
 | W-05 | Ocena lokalizacji: IoU, TP, FP, FN, precision, recall, F1 | ✅ | `src/evaluate.py` |
 | W-06 | Ocena decyzji na poziomie obrazu: TP, FP, TN, FN, precision, recall, F1 | ⬜ | `image_level_metrics`; potrzebne zdjęcia bez obiektów |
-| W-07 | Eksperyment: wpływ progu pewności na poprawne i błędne wykrycia | 🟡 | tabela na walidacji jest, brakuje wykresu |
+| W-07 | Eksperyment: wpływ progu pewności na poprawne i błędne wykrycia | ✅ | tabela na walidacji i wykres w notebooku |
 | W-08 | Porównanie modelu douczonego z modelem bazowym | ✅ | jedna scena testowa, te same kafelki i próg |
 | W-09 | Dobór progu na walidacji, jednorazowa ocena na teście | ✅ | próg 0,5 wybrany na S2, jedna ocena na S6 |
 | W-10 | Rozpoznanie typu w 5 kategoriach z odpowiedzią „do rozpoznania” | ⬜ | następny etap |

@@ -60,13 +60,13 @@ Obiektów jest 22 (`FOD_01`–`FOD_22`). Zdjęcia nie zawierają adnotacji (rame
 
 ## Status
 
-- Szkielet projektu, konfiguracja i notebook z przebiegiem od danych do wyników na modelu bazowym.
+- Szkielet projektu, konfiguracja i notebook z przebiegiem od danych do wyników modelu bazowego i douczonego.
 - Etykiety bez cienia dla 6 scen z drona (11 obiektów) i trening YOLO na kafelkach. Próg pewności 0,5 wybrano na walidacji.
 - Ocena końcowa na jednej scenie testowej z 2 obiektami: na zdjęciu 4K model douczony znalazł jeden (precision 1,0, recall 0,5), a bazowy żadnego. Na zdjęciu ze strumienia żaden model nic nie znalazł. Wynik jest orientacyjny; szczegóły i ograniczenia: [docs/metoda_i_eksperyment.md](docs/metoda_i_eksperyment.md).
 - Własne warianty zdjęć (przekształcenia i wklejone przedmioty) nie poprawiły wyniku: na walidacji najlepszy zestaw dorównał odniesieniu, a na scenie testowej nie znalazł żadnego z 2 przedmiotów. Model był niedouczony (6 epok zamiast 40 przy tej samej liczbie kroków), więc wynik nie przekreśla metody.
 - Dalszy krok: powtórzyć trening na mocniejszym sprzęcie (GPU) i większej liczbie zdjęć, z nową sceną testową.
 - Wyniki `results/proba1_kafelki/` są próbne: próg sprawdzano tam na scenie testowej.
-- Do zrobienia: więcej danych, ewaluacja na poziomie obrazu, wykres precision/recall, rozpoznawanie grubych kategorii.
+- Do zrobienia: więcej danych, ewaluacja na poziomie obrazu, rozpoznawanie grubych kategorii.
 
 ## Uruchomienie
 
