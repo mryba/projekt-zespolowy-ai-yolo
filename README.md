@@ -150,6 +150,7 @@ jupyter notebook notebooks\projekt_yolo.ipynb
 
 - Jeśli przeglądarka się nie otworzy, należy skopiować adres `http://localhost:8888/...?token=...` z terminala.
 - Wyłączenie środowiska: `deactivate`. Przy kolejnym uruchomieniu wystarczy aktywacja (krok 2) i krok 4, instalacji nie powtarzamy.
+- Instrukcja krok po kroku, VS Code i typowe problemy: [docs/uruchomienie_notebooka.md](docs/uruchomienie_notebooka.md).
 - Sprawdzenie bez przeglądarki:
 
 ```bash
@@ -224,3 +225,4 @@ Jeśli projekt leży w folderze synchronizowanym z iCloud (np. `Documents` na ma
 
 - [docs/slownik.md](docs/slownik.md): słownik pojęć z formalnymi definicjami i bibliografią.
 - [docs/metoda_i_eksperyment.md](docs/metoda_i_eksperyment.md): zarys metody i eksperymentu.
+- [docs/uruchomienie_notebooka.md](docs/uruchomienie_notebooka.md): jak uruchomić notebook.
