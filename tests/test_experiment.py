@@ -73,3 +73,27 @@ def test_final_evaluation_treats_models_equally(images, monkeypatch):
     assert table[["scen", "obiektow"]].drop_duplicates().values.tolist() == [[1, 1]]
     assert {name for m, name, _ in calls if m == "tuned"} == {name for m, name, _ in calls if m == "base"}
     assert {conf for _, _, conf in calls} == {0.25}
+
+
+def run(name, tp, fp, fn, threshold=0.5):
+    return {"zestaw": name, "prog": threshold if tp else None, "val_TP": tp, "val_FP": fp, "val_FN": fn}
+
+
+@pytest.mark.parametrize(("transformed", "pasted", "expected"), [
+    ((4, 0, 2), (5, 9, 1), "wklejki"),
+    ((4, 1, 2), (4, 0, 2), "wklejki"),
+    ((4, 0, 2), (4, 0, 2), "przeksztalcenia"),
+    ((1, 0, 5), (2, 0, 4), "wklejki"),
+    ((0, 0, 6), (1, 8, 5), "wklejki"),
+    ((1, 8, 5), (0, 0, 6), "przeksztalcenia"),
+    ((0, 0, 6), (0, 3, 6), None),
+])
+def test_compare_runs_selects_set_with_variants(transformed, pasted, expected):
+    table = experiment.compare_runs([run("brak", 6, 0, 0), run("przeksztalcenia", *transformed), run("wklejki", *pasted)])
+    assert table.loc[table["wybrany"], "zestaw"].tolist() == ([expected] if expected else [])
+
+
+def test_compare_runs_works_without_pasted_set():
+    table = experiment.compare_runs([run("brak", 6, 0, 0), run("przeksztalcenia", 3, 0, 3)])
+    assert table["wybrany"].tolist() == [False, True]
+    assert table["val_recall"].tolist() == [1.0, 0.5]

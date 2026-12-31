@@ -8,6 +8,7 @@ paths:
   splits: data/splits         # listy train/val/test (poza gitem)
   dataset: data/dataset       # zbiór YOLO zbudowany z materiałów i etykiet (poza gitem)
   tiles: data/dataset_kafelki # kafelki do treningu (poza gitem)
+  variants: data/warianty
   runs: runs                  # wagi i wykresy z treningu (poza gitem)
   results: results            # CSV i obrazy z detekcjami (poza gitem)
   source_materials: materialy-pasa   # materiały prowadzącego (poza gitem)
@@ -33,6 +34,30 @@ train:                        # trening próbny na kafelkach
 preview:
   margin: 12
   zoom: 10
+
+augment:
+  variants: 3
+  brightness: 0.2
+  contrast: 0.3
+  noise: 6
+  blur: 0.8
+  rotate: 2
+  zoom: 0.2
+  steps: 480
+  run_prefix: aug
+  pastes: 2
+  edge: 100
+  min_size: 5
+  ruler_scale: 91
+  gain: 1.4
+  shadow_opacity: 0.85
+  gap: 12
+  forbidden: [FOD-02, FOD-06, FOD-07, FOD-19, FOD-20, FOD-21]
+  scenes:
+    S1: {scale: 1.55, shadow: [3, -4], blur: 0.5}
+    S3: {scale: 1.55, shadow: [3, -4], blur: 0.5}
+    S4: {scale: 1.55, shadow: [3, -4], blur: 0.5}
+    S5: {scale: 1.55, shadow: null, blur: 1.5}
 
 detect:                       # poziom 1: anomalia, jedna klasa
   model: yolo11n.pt           # mały model, wstępnie wytrenowany (transfer learning)

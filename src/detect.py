@@ -6,6 +6,7 @@ brak metadanych w plikach).
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,9 @@ import torchvision
 
 from src.config import ROOT
 from src.data import tile_starts
+
+CLOSE_MOSAIC = 10
+WARMUP_EPOCHS = 3.0
 
 
 @dataclass
@@ -41,11 +45,24 @@ def weights_path(cfg: dict) -> Path:
     return ROOT / cfg["paths"]["runs"] / cfg["train"]["name"] / "weights" / "best.pt"
 
 
-def train(model, data_yaml: str | Path, cfg: dict) -> Path:
+def training_schedule(steps_per_epoch: int, cfg: dict) -> dict:
+    """Epoki dające tyle samo kroków nauki co przebieg odniesienia, niezależnie od wielkości zbioru.
+
+    Cierpliwość, rozgrzewka i końcówka bez mozaiki zajmują tę samą część treningu co w odniesieniu.
+    """
+    t = cfg["train"]
+    epochs = max(1, math.floor(cfg["augment"]["steps"] / steps_per_epoch + 0.5))
+    ratio = epochs / t["epochs"]
+    return {"epochs": epochs, "patience": max(1, math.floor(t["patience"] * ratio + 0.5)),
+            "close_mosaic": math.floor(CLOSE_MOSAIC * ratio + 0.5), "warmup_epochs": WARMUP_EPOCHS * ratio}
+
+
+def train(model, data_yaml: str | Path, cfg: dict, schedule: dict | None = None) -> Path:
     """Douczanie na jednej klasie „obiekt_obcy” (transfer learning). Zwraca ścieżkę do best.pt."""
     t = cfg["train"]
-    model.train(data=str(data_yaml), imgsz=t["imgsz"], epochs=t["epochs"], batch=t["batch"],
-                device=t["device"], patience=t["patience"], seed=cfg["seed"], workers=0,
+    schedule = schedule or {"epochs": t["epochs"], "patience": t["patience"]}
+    model.train(data=str(data_yaml), imgsz=t["imgsz"], batch=t["batch"],
+                device=t["device"], seed=cfg["seed"], workers=0, **schedule,
                 project=str(ROOT / cfg["paths"]["runs"]), name=t["name"], exist_ok=True, plots=True)
     return weights_path(cfg)
 

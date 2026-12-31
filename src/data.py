@@ -81,6 +81,19 @@ def labels_digest(cfg: dict) -> str:
                          for row in load_scenes(cfg) if row["zbior"] in ("train", "val")])
 
 
+def data_digest(labels: str, variants: str | None) -> str:
+    """Suma danych treningowych: same etykiety albo etykiety razem z zestawem wariantów."""
+    return labels if variants is None else hashlib.sha256(f"{labels}\n{variants}".encode()).hexdigest()
+
+
+def objects_in_splits(cfg: dict, splits: tuple[str, ...]) -> set[str]:
+    """Numery przedmiotów przypisanych w `przeglad.csv` do scen z podanych zbiorów."""
+    names = {f"{row['scena']}_{row['wariant']}" for row in load_scenes(cfg) if row["zbior"] in splits}
+    with open(ROOT / cfg["paths"]["labels"] / "przeglad.csv", encoding="utf-8") as f:
+        return {number for row in csv.DictReader(f) if row["zdjecie"] in names
+                for number in re.findall(r"FOD-\d+", row["przedmiot"])}
+
+
 def write_data_yaml(dataset_dir: Path, class_names: list[str]) -> Path:
     """Zapisuje data.yaml dla Ultralytics.
 
@@ -227,11 +240,12 @@ def preview_labels(cfg: dict) -> list[Path]:
     return paths
 
 
-def make_tiles(cfg: dict) -> Path:
+def make_tiles(cfg: dict, variants: Path | None = None, variants_digest: str | None = None) -> Path:
     """Tnie zdjęcia z `data/dataset/` na kafelki i zapisuje zbiór YOLO w `data/dataset_kafelki/`.
 
     Trening: wszystkie kafelki z obiektem plus losowe kafelki z samym tłem (przykłady negatywne).
     Walidacja i test: wszystkie kafelki, żeby ocena obejmowała całe zdjęcie.
+    Własne warianty zdjęć (`variants`) trafiają tylko do treningu, obok oryginałów.
     """
     t = cfg["tiles"]
     size, step = t["size"], t["step"]
@@ -244,10 +258,13 @@ def make_tiles(cfg: dict) -> Path:
         (out / "images" / split).mkdir(parents=True)
         (out / "labels" / split).mkdir(parents=True)
         positive, negative = [], []
-        for image_path in sorted((src / "images" / split).glob("*.jpg")):
+        images = [(path, src / "labels" / split) for path in sorted((src / "images" / split).glob("*.jpg"))]
+        if split == "train" and variants is not None:
+            images += [(path, variants / "labels") for path in sorted((variants / "images").glob("*.jpg"))]
+        for image_path, labels_dir in images:
             image = cv2.imread(str(image_path))
             height, width = image.shape[:2]
-            boxes = read_yolo_labels(src / "labels" / split / f"{image_path.stem}.txt", width, height)
+            boxes = read_yolo_labels(labels_dir / f"{image_path.stem}.txt", width, height)
             for y0 in tile_starts(height, size, step):
                 for x0 in tile_starts(width, size, step):
                     tile = image[y0:y0 + size, x0:x0 + size]
@@ -271,6 +288,6 @@ def make_tiles(cfg: dict) -> Path:
                                                                 encoding="utf-8")
         print(f"{split}: kafelki z obiektem {len(positive)}, z samym tłem {len(negative)}")
     used = [path for split in ("train", "val") for path in (src / "labels" / split).glob("*.txt")]
-    (out / "etykiety.sha256").write_text(files_digest(used) + "\n", encoding="utf-8")
+    (out / "etykiety.sha256").write_text(data_digest(files_digest(used), variants_digest) + "\n", encoding="utf-8")
     write_data_yaml(out, cfg["detect"]["class_names"])
     return out

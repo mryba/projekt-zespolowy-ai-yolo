@@ -52,6 +52,23 @@ def select_threshold(table: pd.DataFrame) -> float | None:
     return float(max(ranking)[2])
 
 
+def compare_runs(rows: list[dict]) -> pd.DataFrame:
+    """Tabela przebiegów z zaznaczonym zestawem wariantów wybranym na walidacji.
+
+    Kolejność: recall, precision, a przy remisie wcześniejszy, czyli prostszy zestaw. Przebieg `brak`
+    jest tylko punktem odniesienia. Zestaw bez progu nie może zostać wybrany.
+    """
+    table, ranking = [], []
+    for index, row in enumerate(rows):
+        tp, fp, fn = row["val_TP"], row["val_FP"], row["val_FN"]
+        table.append({**row, **{f"val_{key}": value for key, value in scores(tp, fp, fn).items()}, "wybrany": False})
+        if row["zestaw"] != "brak" and row["prog"] is not None and tp:
+            ranking.append((tp / (tp + fn), tp / (tp + fp), -index))
+    if ranking:
+        table[-max(ranking)[2]]["wybrany"] = True
+    return pd.DataFrame(table)
+
+
 def final_evaluation(models: dict, images: list[Path], threshold: float, cfg: dict) -> pd.DataFrame:
     """Ocena każdego modelu na tych samych zdjęciach, z jednym progiem i tym samym sposobem wykrywania."""
     rows = []

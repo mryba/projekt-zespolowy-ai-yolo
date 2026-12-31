@@ -16,6 +16,17 @@ results/ocena1_bez_cienia/*
 !results/ocena1_bez_cienia/prog_walidacja.csv
 !results/ocena1_bez_cienia/prog.json
 !results/ocena1_bez_cienia/ocena_koncowa.csv
+!results/aug_przeksztalcenia/
+results/aug_przeksztalcenia/*
+!results/aug_przeksztalcenia/prog_walidacja.csv
+!results/aug_przeksztalcenia/prog.json
+!results/aug_przeksztalcenia/ocena_koncowa.csv
+!results/aug_wklejki/
+results/aug_wklejki/*
+!results/aug_wklejki/prog_walidacja.csv
+!results/aug_wklejki/prog.json
+!results/aug_wklejki/ocena_koncowa.csv
+!results/porownanie_wariantow.csv
 runs/
 # wagi modeli
 *.pt

@@ -1,6 +1,6 @@
 # Wymagania projektu
 
-Stan na 2026-12-31. Status obejmuje przebieg `ocena1_bez_cienia`.
+Stan na 2026-12-31. Status obejmuje przebiegi `ocena1_bez_cienia`, `aug_przeksztalcenia` i `aug_wklejki`.
 
 ✅ gotowe · 🟡 częściowo · ⬜ do zrobienia
 
@@ -26,7 +26,7 @@ Program analizuje zdjęcia lub wybrane klatki nagrań pasa startowego i wskazuje
 | W-09 | Dobór progu na walidacji, jednorazowa ocena na teście | ✅ | próg 0,5 wybrany na S2, jedna ocena na S6 |
 | W-10 | Rozpoznanie typu w 5 kategoriach z odpowiedzią „do rozpoznania” | ⬜ | następny etap |
 | W-11 | Alert: zdjęcie, ramka, pewność, status, kategoria | 🟡 | struktura w `src/report.py`, bez podłączenia |
-| W-12 | Własne warianty zdjęć do nauki i porównanie wyników bez nich i z nimi | ⬜ | następny etap |
+| W-12 | Własne warianty zdjęć do nauki i porównanie wyników bez nich i z nimi | ✅ | 2 zestawy po 24 warianty; nie poprawiły wyniku, opis w `docs/metoda_i_eksperyment.md` |
 
 ## Wymagania dotyczące danych
 
@@ -34,7 +34,7 @@ Program analizuje zdjęcia lub wybrane klatki nagrań pasa startowego i wskazuje
 |---|---|---|
 | D-01 | Podział na trening, walidację i test po obiekcie, scenie lub nagraniu | ✅ dla 6 scen |
 | D-02 | Jeden ustalony zbiór testowy | ✅ scena S6 |
-| D-03 | Augmentacja tylko w zbiorze treningowym | obowiązuje przy każdej zmianie |
+| D-03 | Augmentacja tylko w zbiorze treningowym | ✅ warianty tylko z S1, S3, S4 i S5; obowiązuje przy każdej zmianie |
 | D-04 | Ramki ściśle wokół przedmiotu | ✅ bez cienia, przegląd w `data/labels/przeglad.csv` |
 | D-05 | Klatki z nagrań z identyfikatorem nagrania i numerem klatki lub czasem | ⬜ nagrania niewykorzystane |
 

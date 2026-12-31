@@ -121,3 +121,53 @@ def test_missing_label_is_reported_in_polish(preview_project, tmp_path):
         labels_digest(preview_project)
     with pytest.raises(FileNotFoundError, match="Brak etykiety .*S1_4k.txt"):
         read_yolo_labels(tmp_path / "labels" / "S1_4k.txt", 100, 100)
+
+
+@pytest.fixture
+def tiles_project(tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "ROOT", tmp_path)
+    for split in ("train", "val", "test"):
+        for kind in ("images", "labels"):
+            (tmp_path / "dataset" / kind / split).mkdir(parents=True)
+        image = np.random.default_rng(3).integers(0, 255, (100, 200, 3), dtype=np.uint8)
+        cv2.imwrite(str(tmp_path / "dataset/images" / split / f"{split}_4k.jpg"), image)
+        (tmp_path / "dataset/labels" / split / f"{split}_4k.txt").write_text("0 0.2 0.5 0.1 0.2\n", encoding="utf-8")
+    extra = tmp_path / "warianty"
+    for kind in ("images", "labels"):
+        (extra / kind).mkdir(parents=True)
+    cv2.imwrite(str(extra / "images/train_4k_w1.jpg"), np.full((100, 200, 3), 90, np.uint8))
+    (extra / "labels/train_4k_w1.txt").write_text("0 0.8 0.5 0.1 0.2\n", encoding="utf-8")
+    return {"seed": 1, "paths": {"dataset": "dataset", "tiles": "tiles"}, "detect": {"class_names": ["obiekt_obcy"]},
+            "tiles": {"size": 50, "step": 50, "min_visible": 0.5, "negatives_per_positive": 1}}
+
+
+def tile_files(tmp_path, split):
+    return {p.relative_to(tmp_path / "tiles"): p.read_bytes() for p in (tmp_path / "tiles").glob(f"*/{split}/*")}
+
+
+def test_variants_are_added_only_to_training_tiles(tiles_project, tmp_path):
+    data.make_tiles(tiles_project)
+    before = {split: tile_files(tmp_path, split) for split in ("train", "val", "test")}
+    plain = (tmp_path / "tiles/etykiety.sha256").read_text(encoding="utf-8")
+    data.make_tiles(tiles_project, tmp_path / "warianty", "abc")
+    assert tile_files(tmp_path, "val") == before["val"]
+    assert tile_files(tmp_path, "test") == before["test"]
+    names = [p.name for p in tile_files(tmp_path, "train")]
+    assert any(n.startswith("train_4k_w1_") for n in names)
+    assert any(n.startswith("train_4k_x") for n in names)
+    mixed = (tmp_path / "tiles/etykiety.sha256").read_text(encoding="utf-8")
+    data.make_tiles(tiles_project, tmp_path / "warianty", "inna")
+    assert len({plain, mixed, (tmp_path / "tiles/etykiety.sha256").read_text(encoding="utf-8")}) == 3
+    data.make_tiles(tiles_project)
+    assert {split: tile_files(tmp_path, split) for split in before} == before
+    assert (tmp_path / "tiles/etykiety.sha256").read_text(encoding="utf-8") == plain
+
+
+def test_objects_are_read_from_review(tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "ROOT", tmp_path)
+    (tmp_path / "sceny.csv").write_text("scena,wariant,zbior\nS1,4k,train\nS2,4k,val\n", encoding="utf-8")
+    (tmp_path / "przeglad.csv").write_text("zdjecie,przedmiot\nS1_4k,FOD-03 karton\nS2_4k,FOD-20 butelka (najpewniej)\n",
+                                           encoding="utf-8")
+    cfg = {"paths": {"labels": ".", "scenes": "sceny.csv"}}
+    assert data.objects_in_splits(cfg, ("train",)) == {"FOD-03"}
+    assert data.objects_in_splits(cfg, ("val", "test")) == {"FOD-20"}
