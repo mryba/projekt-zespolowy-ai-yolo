@@ -11,6 +11,11 @@ results/*
 results/proba1_kafelki/*
 !results/proba1_kafelki/ocena_test.csv
 !results/proba1_kafelki/results.csv
+!results/ocena1_bez_cienia/
+results/ocena1_bez_cienia/*
+!results/ocena1_bez_cienia/prog_walidacja.csv
+!results/ocena1_bez_cienia/prog.json
+!results/ocena1_bez_cienia/ocena_koncowa.csv
 runs/
 # wagi modeli
 *.pt

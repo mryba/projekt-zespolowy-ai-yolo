@@ -1,0 +1,5 @@
+zdjecie,model,prog,wykryc,iou,TP,FP,FN,precision,recall,F1,scen,obiektow
+S6_4k.jpg,douczony,0.5,1,"[0.0, 0.646]",1,0,1,1.0,0.5,0.667,1,2
+S6_4k.jpg,bazowy,0.5,0,"[0.0, 0.0]",0,0,2,0.0,0.0,0.0,1,2
+S6_stream.jpg,douczony,0.5,0,"[0.0, 0.0]",0,0,2,0.0,0.0,0.0,1,2
+S6_stream.jpg,bazowy,0.5,0,"[0.0, 0.0]",0,0,2,0.0,0.0,0.0,1,2

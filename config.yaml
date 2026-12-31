@@ -23,18 +23,21 @@ tiles:                        # obiekty mają 9-37 px na zdjęciu 3840 px, więc
   negatives_per_positive: 3   # w treningu: na każdy kafelek z obiektem 3 losowe kafelki z samym tłem
 
 train:                        # trening próbny na kafelkach
-  name: proba1_kafelki        # nazwa przebiegu (katalog w runs/)
+  name: ocena1_bez_cienia     # nazwa przebiegu (katalog w runs/)
   epochs: 40
   batch: 8
   imgsz: 640                  # równe rozmiarowi kafelka
   patience: 20                # zatrzymanie, gdy walidacja nie poprawia się przez 20 epok
   device: cpu                 # cpu / mps (Mac) / 0 (GPU NVIDIA)
 
+preview:
+  margin: 12
+  zoom: 10
+
 detect:                       # poziom 1: anomalia, jedna klasa
   model: yolo11n.pt           # mały model, wstępnie wytrenowany (transfer learning)
   class_names: [obiekt_obcy]
   imgsz: 1280                 # małe obiekty na dużym zdjęciu wymagają większej rozdzielczości
-  conf_threshold: 0.25        # próg pewności (przemiatany w eksperymencie)
   iou_threshold: 0.5          # próg IoU uznania detekcji za trafioną
 
 classify:                     # poziom 2: mały eksperyment na grubych kategoriach

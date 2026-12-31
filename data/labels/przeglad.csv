@@ -1,0 +1,23 @@
+zdjecie,obiekt,przedmiot,wynik,uwagi
+S1_4k,1,FOD-01 wydruk 3D,poprawiona,usunięty cień na białej linii; prawa krawędź niepewna
+S1_stream,1,FOD-01 wydruk 3D,poprawiona,usunięty cień; krawędzie rozmyte
+S2_4k,1,FOD-20 butelka (najpewniej),poprawiona,"usunięty cień; FOD-19 lub FOD-20, wskazuje na to niebieski odcień"
+S2_4k,2,FOD-21 pachołek,poprawiona,usunięty cień
+S2_4k,3,FOD-02 uszczelka,dodana,przedmiot z karty FOD_02 pominięty wcześniej; nie ma go na zdjęciu clean
+S2_stream,1,FOD-20 butelka (najpewniej),poprawiona,usunięty cień; krawędzie rozmyte
+S2_stream,2,FOD-21 pachołek,poprawiona,usunięty cień
+S2_stream,3,FOD-02 uszczelka,dodana,widoczna tylko jako szara plamka; położenie zgodne z 4K
+S3_4k,1,FOD-03 karton,poprawiona,usunięty cień
+S3_4k,2,FOD-04 fragment bloczka,poprawiona,usunięty cień
+S3_stream,1,FOD-03 karton,poprawiona,usunięty cień
+S3_stream,2,FOD-04 fragment bloczka,poprawiona,usunięty cień
+S4_4k,1,FOD-03 karton,poprawiona,usunięty cień; ten sam przedmiot co na S3
+S4_4k,2,FOD-04 fragment bloczka,poprawiona,usunięty cień; ten sam przedmiot co na S3
+S4_stream,1,FOD-03 karton,poprawiona,usunięty cień
+S4_stream,2,FOD-04 fragment bloczka,poprawiona,usunięty cień
+S5_4k,1,FOD-05 śruba,bez zmian,"krawędzie rozmyte, granica niepewna"
+S5_stream,1,FOD-05 śruba,poprawiona,poszerzona do widocznej plamki; granica niepewna
+S6_4k,1,FOD-06 gumowy pasek,bez zmian,patyczek: leży w obszarze zaznaczonym na karcie FOD_06; wymiary zgodne z listą; cienia nie da się odróżnić od czarnej gumy
+S6_4k,2,FOD-07 kamień,poprawiona,usunięty cień
+S6_stream,1,FOD-06 gumowy pasek,bez zmian,patyczek: jak w wersji 4K
+S6_stream,2,FOD-07 kamień,poprawiona,usunięty cień
