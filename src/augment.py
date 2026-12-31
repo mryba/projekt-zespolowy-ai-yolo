@@ -133,15 +133,10 @@ def parse_polygon(text: str, width: int, height: int) -> np.ndarray:
     return points
 
 
-def load_cutouts(cfg: dict) -> dict[str, Cutout]:
-    """Wycina przedmioty ze zdjęć z miarką według ręcznych obrysów z `wycinki.csv`.
-
-    Odmawia użycia przedmiotów z listy zakazanych oraz widocznych na scenach walidacyjnych i testowych.
-    """
-    path = ROOT / cfg["paths"]["labels"] / "wycinki.csv"
+def read_cutouts(cfg: dict, path: Path, forbidden: set[str]) -> dict[str, Cutout]:
+    """Wycina przedmioty ze zdjęć z miarką według ręcznych obrysów z podanego pliku."""
     if not path.is_file():
         raise FileNotFoundError(f"Brak pliku z obrysami {path}")
-    forbidden = set(cfg["augment"]["forbidden"]) | objects_in_splits(cfg, ("val", "test"))
     cutouts: dict[str, Cutout] = {}
     for line, row in enumerate(pd.read_csv(path, dtype=str, keep_default_na=False).itertuples(), 2):
         if row.przedmiot in forbidden:
@@ -163,10 +158,21 @@ def load_cutouts(cfg: dict) -> dict[str, Cutout]:
         for hole in holes:
             cv2.fillPoly(mask, [hole], 0)
         x, y, w, h = cv2.boundingRect(polygon)
-        cutouts[row.przedmiot] = Cutout(image[y:y + h, x:x + w], mask[y:y + h, x:x + w])
+        cutouts[row.przedmiot] = Cutout(image[y:y + h, x:x + w].copy(), mask[y:y + h, x:x + w].copy())
     if not cutouts:
         raise ValueError(f"Plik {path} nie zawiera przedmiotów")
     return cutouts
+
+
+def load_cutouts(cfg: dict) -> dict[str, Cutout]:
+    """Przedmioty do wariantów zdjęć treningowych, z obrysów w `wycinki.csv`.
+
+    Odmawia użycia przedmiotów z listy zakazanych oraz widocznych na scenach walidacyjnych i testowych.
+    """
+    path = ROOT / cfg["paths"]["labels"] / "wycinki.csv"
+    if not path.is_file():
+        raise FileNotFoundError(f"Brak pliku z obrysami {path}")
+    return read_cutouts(cfg, path, set(cfg["augment"]["forbidden"]) | objects_in_splits(cfg, ("val", "test")))
 
 
 def render_cutout(cutout: Cutout, scale: float, angle: float, blur: float) -> Patch:
@@ -420,13 +426,12 @@ def preview_column(image, boxes, lines: list[str], width: int = 480, crop: int =
     return cv2.vconcat([header, thumb, *(cv2.hconcat(tiles[i:i + 2]) for i in range(0, len(tiles), 2))])
 
 
-def preview_cutouts(cfg: dict) -> Path:
-    """Zapisuje wszystkie wycinki na jaskrawym tle, z długością według linijki."""
-    cutouts, side, tiles = load_cutouts(cfg), 360, []
-    check_paste_options(cfg["augment"])
+def cutouts_sheet(cutouts: dict[str, Cutout], ruler_scale: float, columns: int = 5):
+    """Wycinki na jaskrawym tle, z długością według linijki."""
+    side, tiles = 360, []
     for number, cutout in cutouts.items():
         height, width = cutout.mask.shape
-        length = max(cv2.minAreaRect(cv2.findNonZero(cutout.mask))[1]) / cfg["augment"]["ruler_scale"]
+        length = max(cv2.minAreaRect(cv2.findNonZero(cutout.mask))[1]) / ruler_scale
         picture = np.where(cutout.mask[..., None] == 1, cutout.image, np.uint8([255, 0, 255]))
         scale = min((side - 20) / width, (side - 50) / height)
         picture = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
@@ -434,11 +439,18 @@ def preview_cutouts(cfg: dict) -> Path:
         tile[40:40 + picture.shape[0], 10:10 + picture.shape[1]] = picture
         cv2.putText(tile, f"{number}  {length:.1f} cm", (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 1, cv2.LINE_AA)
         tiles.append(tile)
-    while len(tiles) % 5:
+    while len(tiles) % columns:
         tiles.append(np.full((side, side, 3), 255, np.uint8))
+    return cv2.vconcat([cv2.hconcat(tiles[i:i + columns]) for i in range(0, len(tiles), columns)])
+
+
+def preview_cutouts(cfg: dict) -> Path:
+    """Zapisuje podgląd wszystkich wycinków."""
+    cutouts = load_cutouts(cfg)
+    check_paste_options(cfg["augment"])
     path = ROOT / cfg["paths"]["results"] / "podglad_wariantow" / "wycinki.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(path), cv2.vconcat([cv2.hconcat(tiles[i:i + 5]) for i in range(0, len(tiles), 5)]))
+    cv2.imwrite(str(path), cutouts_sheet(cutouts, cfg["augment"]["ruler_scale"]))
     return path
 
 

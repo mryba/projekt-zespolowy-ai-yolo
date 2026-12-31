@@ -1,12 +1,14 @@
 import json
 import sys
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import pandas as pd
 import pytest
 
-from src import augment, data, detect, experiment, pipeline
+from src import augment, classify, data, detect, experiment, pipeline, type_data
+from src.config import load_config
 
 LABEL = "0 0.5 0.5 0.2 0.4\n"
 
@@ -453,3 +455,220 @@ def test_cutouts_step_reports_missing_list(runs, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["pipeline", "wycinki"])
     with pytest.raises(SystemExit, match="wycinki.csv"):
         pipeline.main()
+
+
+NAMES = ["FOD-01", "demo"]
+
+
+@pytest.fixture
+def types(project, tmp_path, monkeypatch):
+    for module in (classify, type_data):
+        monkeypatch.setattr(module, "ROOT", tmp_path)
+    settings = load_config()
+    project.update(classify=settings["classify"], augment=settings["augment"], seed=42)
+    project["paths"]["types"] = "typy"
+    (tmp_path / "typy/obrazki").mkdir(parents=True)
+    (tmp_path / "typy/obrazki/a.png").write_bytes(b"obraz")
+    (tmp_path / "typy/obrazki.csv").write_text("plik\na.png\n", encoding="utf-8")
+    (tmp_path / "typy/zestaw.sha256").write_text(type_data.examples_digest(tmp_path / "typy") + "\n", encoding="utf-8")
+    monkeypatch.setattr(pipeline, "model_names", lambda cfg: NAMES)
+    trained = []
+
+    def train(cfg, name, digest):
+        trained.append(name)
+        folder = classify.model_dir(cfg, name)
+        (folder / "weights").mkdir(parents=True, exist_ok=True)
+        (folder / "weights/last.pt").write_bytes(name.encode())
+        (folder / "obrazki.csv").write_text("plik,przedmiot\na.png,FOD-08\n", encoding="utf-8")
+        return classify.save_model_info(cfg, name, digest, 1.0)
+    monkeypatch.setattr(pipeline, "train_type_model", train)
+    return SimpleNamespace(cfg=project, trained=trained)
+
+
+def close_types(tmp_path):
+    path = tmp_path / "results/typy/ocena_typow.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("wynik", encoding="utf-8")
+
+
+def test_type_training_requires_approval(types):
+    with pytest.raises(ValueError, match="zatwierdz"):
+        pipeline.run_type_training(types.cfg)
+    assert not types.trained
+
+
+def test_type_training_skips_ready_models(types, tmp_path):
+    pipeline.run_type_approval(types.cfg)
+    pipeline.run_type_training(types.cfg)
+    pipeline.run_type_training(types.cfg)
+    assert types.trained == NAMES
+    classify.model_dir(types.cfg, "demo").joinpath("model.json").unlink()
+    pipeline.run_type_training(types.cfg)
+    assert types.trained == [*NAMES, "demo"]
+    types.cfg["classify"]["epochs"] += 1
+    pipeline.run_type_training(types.cfg)
+    assert types.trained == [*NAMES, "demo", *NAMES]
+
+
+def test_type_training_rejects_changed_examples(types, tmp_path):
+    pipeline.run_type_approval(types.cfg)
+    (tmp_path / "typy/obrazki/a.png").write_bytes(b"inny")
+    with pytest.raises(ValueError, match="zmieni"):
+        pipeline.run_type_training(types.cfg)
+    assert not types.trained
+
+
+@pytest.mark.parametrize("step", ["typy_dane", "typy_zatwierdz", "typy_trening"])
+def test_finished_type_evaluation_closes_steps(types, tmp_path, step):
+    close_types(tmp_path)
+    with pytest.raises(FileExistsError, match="run_prefix"):
+        pipeline.STEPS[step](types.cfg)
+
+
+@pytest.mark.parametrize("step", ["typy_dane", "typy_zatwierdz", "typy_trening"])
+def test_type_steps_refuse_variant_set(types, step):
+    with pytest.raises(ValueError, match="zestaw"):
+        pipeline.STEPS[step]({**types.cfg, "zestaw": "wklejki"})
+
+
+def test_interrupted_type_training_is_not_ready(types, monkeypatch):
+    pipeline.run_type_approval(types.cfg)
+
+    def fail(cfg, name, digest):
+        (classify.model_dir(cfg, name) / "weights").mkdir(parents=True)
+        (classify.model_dir(cfg, name) / "weights/last.pt").write_bytes(b"czesc")
+        raise KeyboardInterrupt
+    monkeypatch.setattr(pipeline, "train_type_model", fail)
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.run_type_training(types.cfg)
+    digest = type_data.approved_examples(types.cfg)
+    assert classify.model_info(types.cfg, NAMES[0], digest) is None
+
+
+def test_weak_type_model_is_reported(types, monkeypatch, capsys):
+    pipeline.run_type_approval(types.cfg)
+
+    def weak(cfg, name, digest):
+        (classify.model_dir(cfg, name) / "weights").mkdir(parents=True)
+        (classify.model_dir(cfg, name) / "weights/last.pt").write_bytes(b"wagi")
+        return classify.save_model_info(cfg, name, digest, 0.5)
+    monkeypatch.setattr(pipeline, "train_type_model", weak)
+    pipeline.run_type_training(types.cfg)
+    assert "niedouczon" in capsys.readouterr().out
+
+
+@pytest.fixture
+def trained(types, monkeypatch):
+    pipeline.run_type_approval(types.cfg)
+    pipeline.run_type_training(types.cfg)
+    monkeypatch.setattr(pipeline, "excluded_objects", lambda cfg, name: {"FOD-01"} if name == "FOD-01" else {"FOD-02"})
+    types.evaluated = []
+
+    def evaluate(cfg):
+        types.evaluated.append(1)
+        return pd.DataFrame([{"zdjecie": f"S1_{v}", "wersja": v, "scena": "S1", "przedmiot": "FOD-01", "typ": "plastik",
+                              "odpowiedz": "metal", "najlepsza": "metal", "pewnosc": 0.9, "wynik": "bledna", "punkty": 0.0}
+                             for v in ("4k", "stream")])
+    monkeypatch.setattr(pipeline, "evaluate_types", evaluate)
+    return types
+
+
+def test_type_evaluation_runs_once(trained, tmp_path):
+    pipeline.run_type_evaluation(trained.cfg)
+    saved = {name: (tmp_path / "results/typy" / name).read_bytes() for name in ("ocena_typow.csv", "podsumowanie.csv")}
+    with pytest.raises(FileExistsError, match="run_prefix"):
+        pipeline.run_type_evaluation(trained.cfg)
+    assert trained.evaluated == [1]
+    assert all((tmp_path / "results/typy" / name).read_bytes() == content for name, content in saved.items())
+
+
+def change_examples(cfg, tmp_path):
+    (tmp_path / "typy/obrazki/a.png").write_bytes(b"inny")
+
+
+def weaken(cfg, tmp_path):
+    digest = type_data.approved_examples(cfg)
+    classify.save_model_info(cfg, "FOD-01", digest, 0.89)
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (lambda cfg, path: (path / "runs/typy_FOD-01/model.json").unlink(), "FOD-01"),
+    (lambda cfg, path: (path / "runs/typy_FOD-01/weights/last.pt").write_bytes(b"x"), "FOD-01"),
+    (lambda cfg, path: cfg["classify"].update(threshold=0.4), "FOD-01"),
+    (change_examples, "zmieni"),
+    (weaken, "niedouczon"),
+    (lambda cfg, path: (path / "runs/typy_FOD-01/obrazki.csv").write_text("plik,przedmiot\na.png,FOD-01\n"), "FOD-01"),
+    (lambda cfg, path: cfg.update(zestaw="wklejki"), "zestaw"),
+])
+def test_type_evaluation_checks_models_first(trained, tmp_path, change, message):
+    change(trained.cfg, tmp_path)
+    with pytest.raises((ValueError, FileNotFoundError), match=message):
+        pipeline.run_type_evaluation(trained.cfg)
+    assert not trained.evaluated
+    assert not (tmp_path / "results/typy").exists()
+
+
+def test_interrupted_type_evaluation_leaves_no_result(trained, tmp_path, monkeypatch):
+    def fail(cfg):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(pipeline, "evaluate_types", fail)
+    with pytest.raises(KeyboardInterrupt):
+        pipeline.run_type_evaluation(trained.cfg)
+    assert not (tmp_path / "results/typy/ocena_typow.csv").exists()
+
+
+@pytest.fixture
+def demo(trained, detections, tmp_path, monkeypatch):
+    pipeline.run_threshold(trained.cfg)
+    detections.append((5, 5, 15, 15, 0.7))
+    seen = []
+
+    def detect_all(model, image, name, conf, cfg):
+        seen.append((model, name, conf))
+        return [detect.Detection(name, *d) for d in detections]
+    monkeypatch.setattr(pipeline, "detect_tiled", detect_all)
+    answers = {0.6: classify.Answer("metal", "metal", 0.8), 0.7: classify.Answer("do rozpoznania", "drewno", 0.4)}
+    monkeypatch.setattr(pipeline, "classify_object", lambda model, image, box, cfg: answers[0.6 if box[0] == 40 else 0.7])
+    trained.seen, trained.found = seen, detections
+    return trained
+
+
+def demo_table(tmp_path):
+    return pd.read_csv(tmp_path / "results/typy/demo_S2.csv", keep_default_na=False)
+
+
+def test_demo_adds_type_without_changing_detections(demo, tmp_path):
+    pipeline.run_type_demo(demo.cfg)
+    table = demo_table(tmp_path)
+    assert table.status.tolist() == ["rozpoznany", "do rozpoznania"] * 2
+    assert table.typ.tolist() == ["metal", ""] * 2
+    assert table.najlepsza.tolist() == ["metal", "drewno"] * 2
+    assert demo.seen == [("tuned", "S2_4k.jpg", 0.5), ("tuned", "S2_stream.jpg", 0.5)]
+    demo.cfg["classify"]["enabled"] = False
+    classify.model_dir(demo.cfg, "demo").joinpath("model.json").unlink()
+    pipeline.run_type_demo(demo.cfg)
+    plain, columns = demo_table(tmp_path), ["zdjecie", "x1", "y1", "x2", "y2", "pewnosc_wykrycia"]
+    assert plain[columns].equals(table[columns])
+    assert set(plain.status) == {"wykryty"} and set(plain.typ) == set(plain.najlepsza) == {""}
+    assert (tmp_path / "results/podglad_typow/demo_S2_4k.jpg").is_file()
+
+
+def test_demo_works_after_evaluation_and_without_detections(demo, tmp_path):
+    pipeline.run_type_evaluation(demo.cfg)
+    demo.found.clear()
+    pipeline.run_type_demo(demo.cfg)
+    table = demo_table(tmp_path)
+    assert table.empty and "status" in table.columns
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (lambda cfg, path: (path / "runs/typy_demo/model.json").unlink(), "demo"),
+    (lambda cfg, path: (path / "runs/run/weights/best.pt").unlink(), "best.pt"),
+    (lambda cfg, path: (path / "results/run/prog.json").unlink(), "prog"),
+    (lambda cfg, path: cfg.update(zestaw="wklejki"), "zestaw"),
+])
+def test_demo_requires_models_and_threshold(demo, tmp_path, change, message):
+    change(demo.cfg, tmp_path)
+    with pytest.raises((ValueError, FileNotFoundError), match=message):
+        pipeline.run_type_demo(demo.cfg)
+    assert not demo.seen

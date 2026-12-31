@@ -1,7 +1,7 @@
 # Metoda i eksperyment (zarys pod sprawozdanie)
 
 ## Cel
-Wykryć obcy obiekt na zdjęciu pasa startowego i wskazać jego położenie: zdjęcie i ramka w pikselach (poziom 1). Rozpoznawanie grubych kategorii to poziom 2, mały eksperyment (patrz niżej).
+Wykryć obcy obiekt na zdjęciu pasa startowego i wskazać jego położenie: zdjęcie i ramka w pikselach (poziom 1). Rozpoznawanie szerokich kategorii to poziom 2, mały eksperyment (patrz niżej).
 
 ## Dane
 Trzy źródła: zdjęcia z drona (karty obiektów: `clean`, `4k`, `stream`, widok z góry, wysokość podana na karcie), 33 zdjęcia obiektów na pasie z telefonów (ground truth) oraz 22 zdjęcia z miarką z aparatu z opisem i wymiarami. Obiektów jest 22. Brak adnotacji w materiałach roboczych. Podział po obiekcie/scenie lub nagraniu.
@@ -28,21 +28,24 @@ Porównujemy trzy przebiegi: bez własnych wariantów (`ocena1_bez_cienia`), z p
 - **Długość nauki:** ok. 480 kroków w każdym przebiegu. Liczba epok, mozaika, rozgrzewka i cierpliwość są przeliczone w tej samej proporcji.
 - **Wybór zestawu:** na walidacji, najpierw recall, potem precision, przy remisie prostszy zestaw. Tylko wybrany zestaw oceniamy na S6, jeden raz.
 
-## Eksperyment dodatkowy: rozpoznawanie na grubych kategoriach (poziom 2)
-Zamiast 22 osobnych klas stosujemy kilka szerokich kategorii, aby każda miała kilka przykładów. Eksperyment jest mały i orientacyjny. Wejściem są wycinki wykrytych obiektów, wyjściem kategoria albo „do rozpoznania”.
+## Eksperyment dodatkowy: rozpoznawanie typu (poziom 2)
+Dla każdej ramki program podaje jedną z 5 szerokich kategorii albo „do rozpoznania”, gdy pewność jest niższa niż 0,5. Typ nie zmienia wykryć. Eksperyment jest mały i orientacyjny.
 
-Robocze przypisanie obiektów do kategorii (do potwierdzenia):
-
-| Kategoria | Obiekty |
+| Kategoria | Przedmioty |
 |---|---|
 | metal | FOD-05, 08, 11, 12 |
-| plastik | FOD-01, 10, 15, 16, 21 |
-| butelka | FOD-19, 20 |
-| guma | FOD-02, 06 |
-| folia i tkanina | FOD-13, 14, 17, 22 |
-| drewno, karton, kamień, beton | FOD-03, 04, 07, 09, 18 |
+| kamień (z betonem) | FOD-04, 07 |
+| drewno (z kartonem) | FOD-03, 09, 18 |
+| plastik (twardy) | FOD-01, 10, 15, 16, 19, 20, 21 |
+| materiał (guma, folia, tkanina) | FOD-02, 06, 13, 14, 17, 22 |
 
-Podział po obiekcie, jak w poziomie 1. Ograniczenie: dla obiektów spoza tych kategorii model nie ma właściwej odpowiedzi, dlatego wynik musi dopuszczać „do rozpoznania”. Jest to punkt do uzgodnienia z prowadzącym.
+- **Model:** YOLO11n w wersji do klasyfikacji (`yolo11n-cls`), 10 epok. Wejściem jest okno 64 × 64 px wokół ramki, w tej samej skali dla każdego przedmiotu.
+- **Materiał do nauki:** 20 przedmiotów wyciętych ze zdjęć z miarką i wklejonych na sceny S1, S3, S4 i S5 (po 240 obrazków) oraz ramki ze zdjęć z drona (po 10 wariantów). W każdej nauce jest po 120 obrazków na kategorię.
+- **Jasność wklejek:** zdjęcia z miarką są prześwietlone, więc ciemne tony wycinków są przyciemniane. Siłę korekty dobrano na FOD-01, 03 i 04 ze scen treningowych, przed nauką i bez odpowiedzi modelu.
+- **Podział po przedmiocie:** każdy z 9 przedmiotów widocznych na zdjęciach z drona ocenia osobny model, który nie widział go w nauce. FOD-19 i FOD-20 są wyłączane razem, bo butelka na S2 to jedna z nich (najpewniej FOD-20).
+- **Punkty:** jeden przedmiot to najwyżej 1 punkt. FOD-03 i FOD-04 leżą na dwóch scenach, więc każda daje 0,5. Główny wynik dotyczy zdjęć 4K. Odpowiadanie zawsze „plastik” daje 3 z 9.
+- **Granice wniosku, ustalone przed oceną:** do 3 punktów brak przewagi nad zgadywaniem, powyżej 3 i poniżej 5 wynik nierozstrzygnięty, od 5 lepszy od zgadywania na tych 9 przedmiotach. Nawet taki wynik nie byłby dowodem.
+- **Jedna ocena:** używa ramek z etykiet, żeby błędy wykrywania nie mieszały się z błędami typu. Wyniku nie nadpisujemy.
 
 ## Wyniki
 Przebieg `ocena1_bez_cienia`: YOLO11n, 40 epok, trening na S1, S3, S4 i S5, etykiety bez cienia. Trening używał domyślnych przekształceń Ultralytics (m.in. mozaika, zmiany kolorów i skali, odbicie w poziomie), ale nie własnych wariantów zdjęć.
@@ -99,6 +102,49 @@ Z 48 wklejek model wykrywa przy progu 0,25 tylko 28, a czarnej tkaniny (FOD-14),
 
 Zestawu z samymi przekształceniami nie oceniano na teście, bo nie został wybrany. Pliki: `results/porownanie_wariantow.csv`, `results/aug_przeksztalcenia/`, `results/aug_wklejki/`.
 
+### Rozpoznawanie typu
+Ocena 9 przedmiotów, każdy nieznany swojemu modelowi. Pogrubione odpowiedzi są poprawne. Przy „do rozpoznania” w nawiasie jest najlepsza kategoria poniżej progu.
+
+Zdjęcia 4K (główny wynik):
+
+| Przedmiot | Scena | Typ | Odpowiedź i pewność |
+|---|---|---|---|
+| FOD-01 wydruk 3D | S1 | plastik | **plastik** 0,97 |
+| FOD-02 uszczelka | S2 | materiał | metal 0,82 |
+| FOD-03 karton | S3 | drewno | kamień 0,60 |
+| FOD-03 karton | S4 | drewno | materiał 0,64 |
+| FOD-04 fragment bloczka | S3 | kamień | drewno 0,99 |
+| FOD-04 fragment bloczka | S4 | kamień | drewno 0,98 |
+| FOD-05 śruba | S5 | metal | kamień 0,90 |
+| FOD-06 gumowy pasek | S6 | materiał | **materiał** 0,99 |
+| FOD-07 kamień | S6 | kamień | metal 1,00 |
+| FOD-20 butelka | S2 | plastik | kamień 0,79 |
+| FOD-21 pachołek | S2 | plastik | materiał 0,99 |
+
+**Wynik: 2 z 9.** Odpowiadanie zawsze „plastik”: 3 z 9. Ramki: 2 poprawne, 9 błędnych, 0 „do rozpoznania”.
+
+Zdjęcia ze strumienia:
+
+| Przedmiot | Scena | Typ | Odpowiedź i pewność |
+|---|---|---|---|
+| FOD-01 wydruk 3D | S1 | plastik | materiał 0,89 |
+| FOD-02 uszczelka | S2 | materiał | drewno 0,85 |
+| FOD-03 karton | S3 | drewno | do rozpoznania (materiał) 0,48 |
+| FOD-03 karton | S4 | drewno | do rozpoznania (plastik) 0,49 |
+| FOD-04 fragment bloczka | S3 | kamień | drewno 0,95 |
+| FOD-04 fragment bloczka | S4 | kamień | drewno 0,92 |
+| FOD-05 śruba | S5 | metal | materiał 0,94 |
+| FOD-06 gumowy pasek | S6 | materiał | do rozpoznania (metal) 0,44 |
+| FOD-07 kamień | S6 | kamień | metal 0,83 |
+| FOD-20 butelka | S2 | plastik | **plastik** 0,51 |
+| FOD-21 pachołek | S2 | plastik | materiał 0,94 |
+
+**Wynik: 1 z 9.** Odpowiadanie zawsze „plastik”: 3 z 9. Ramki: 1 poprawna, 7 błędnych, 3 „do rozpoznania”.
+
+**Brak przewagi nad zgadywaniem.** Kontrola po ocenie: na ramkach przedmiotów znanych z nauki modele odpowiadają poprawnie 192 razy na 192. Program działa więc poprawnie, a modele najpewniej zapamiętały konkretne przedmioty, a nie cechy materiału.
+
+Demonstracja na S2 (wykrywanie modelem `ocena1_bez_cienia`, typ modelem, który nie widział przedmiotów z tej sceny): pachołek dostał odpowiedzi „drewno” i „materiał”, a butelka dwa razy „kamień”. Wykrycia są takie same z typem i bez niego. Pliki: `results/typy/`.
+
 ## Ograniczenia
 Mało zdjęć, brak adnotacji (przygotowujemy je samodzielnie, co ogranicza liczbę i jakość etykiet), zróżnicowana wysokość lotu i brak metadanych w plikach z drona, dlatego położenie to zdjęcie i ramka w pikselach, bez przeliczenia na metry i bez pozycji na pasie.
 
@@ -109,6 +155,10 @@ Mało zdjęć, brak adnotacji (przygotowujemy je samodzielnie, co ogranicza licz
 - Przy równej liczbie kroków każde zdjęcie z większego zbioru jest oglądane rzadziej, a zestawy mają mniej epok (10 i 6 zamiast 40) do wyboru najlepszej. Porównanie nie mówi, co dałaby dłuższa nauka.
 - Każdy przebieg wykonano raz. Różnica jednego wykrycia może być przypadkowa.
 - Wklejki są uproszczone: mają światło ze zdjęcia z bliska, prosty cień i inny odcień niż przedmioty na pasie (widać to na FOD-01). Część małych wklejek ledwo odróżnia się od tła.
+- Rozpoznawanie typu sprawdzono na 9 przedmiotach, a w kategorii „kamień” są tylko 2, więc przy ocenie jednego model uczy się na drugim.
+- Z drona przedmioty mają kilka–kilkadziesiąt pikseli, a białe przedmioty z drewna, kamienia, metalu i plastiku wyglądają prawie tak samo.
+- Wklejki różnią się od zdjęć z drona także po korekcie jasności: pachołek jest żółty zamiast pomarańczowoczerwonego, a śruba ledwo widoczna.
+- Przedmiot spoza 5 kategorii nie ma właściwej odpowiedzi, a fałszywy alarm też może dostać typ.
 - Oceny na poziomie obrazu („pas czysty” albo „wykryto obiekt”) jeszcze nie ma: wymaga zdjęć czystego pasa.
 
 Otwarte: postępowanie z obiektami spoza danych treningowych.
@@ -120,10 +170,12 @@ Otwarte: postępowanie z obiektami spoza danych treningowych.
 - Własne warianty zdjęć nie poprawiły wyniku. Na walidacji zestaw z wklejkami dorównał odniesieniu, a na teście 4K nie znalazł żadnego z 2 przedmiotów, gdy odniesienie znalazło 1.
 - Przy progu 0,50 model z wklejkami wykrył na walidacji 1 z 6, a odniesienie 4 z 6. Najbardziej prawdopodobna przyczyna to za krótka nauka: 6 epok zamiast 40 przy tej samej liczbie kroków. Wskazuje na to niska pewność na zdjęciach treningowych; dłuższego treningu nie wykonano.
 - Przy 5 przedmiotach w walidacji i teście nie da się rozstrzygnąć, czy taka augmentacja szkodzi, czy to przypadek.
+- Rozpoznawanie typu nie jest lepsze od zgadywania: 2 z 9 na zdjęciach 4K wobec 3 z 9. Próg pewności nie pomógł, bo model myli się z wysoką pewnością (nawet powyżej 0,99). Typu nie należy na razie używać w alertach.
 
 ## Dalsze prace
 Wynik na tak małym zbiorze nie przekreśla ani modelu, ani augmentacji. Warto powtórzyć eksperyment:
 
 - na mocniejszym sprzęcie (GPU), z pełną liczbą epok dla większego zbioru i kilkoma powtórzeniami z różnym ziarnem losowości,
 - na większej liczbie zdjęć: więcej scen i przedmiotów, zwłaszcza czarnych, wąskich i bardzo małych,
-- z nową sceną testową, bo S6 była już użyta do oceny.
+- z nową sceną testową, bo S6 była już użyta do oceny,
+- dla rozpoznawania typu: z wieloma różnymi przedmiotami w każdej kategorii, sfotografowanymi z drona, albo ze zdjęciem z bliska po wykryciu.

@@ -19,6 +19,14 @@ Własne warianty zdjęć treningowych (zestaw: przeksztalcenia albo wklejki):
     python -m src.pipeline porownanie                           # walidacja: bez wariantów i z nimi
     python -m src.pipeline ocena --zestaw <wybrany>             # test: raz, tylko dla wybranego zestawu
 
+Typ wykrytego obiektu (5 szerokich kategorii albo „do rozpoznania"):
+
+    python -m src.pipeline typy_dane        # wklejki i ramki z drona -> data/typy i podgląd
+    python -m src.pipeline typy_zatwierdz   # po obejrzeniu podglądu
+    python -m src.pipeline typy_trening     # po jednym modelu na oceniany przedmiot -> runs/typy_<model>
+    python -m src.pipeline typy_ocena       # raz: 9 przedmiotów, każdy nieznany swojemu modelowi
+    python -m src.pipeline typy_demo        # wykrycia na S2 z typem
+
 Parametry (rozmiar kafelka, liczba epok, urządzenie, progi) są w config.yaml.
 """
 from __future__ import annotations
@@ -31,15 +39,22 @@ import math
 import sys
 from pathlib import Path
 
+import cv2
 import pandas as pd
 
-from src.augment import SETS, approve_set, approved_digest, build_set, preview_cutouts, preview_set, variants_dir
+from src.augment import (SETS, approve_set, approved_digest, build_set, preview_cutouts, preview_set, read_image,
+                         variants_dir)
+from src.classify import (UNRECOGNIZED, classify_object, evaluate_types, model_dir, model_info, summarize_types,
+                          train_type_model)
 from src.config import ROOT, load_config
 from src.data import (build_dataset, data_digest as join_digests, labels_digest, load_scenes, make_tiles,
                       objects_in_splits, preview_labels)
-from src.detect import load_model, train, training_schedule, weights_path
+from src.detect import detect_tiled, load_model, train, training_schedule, weights_path
 from src.evaluate import scores
 from src.experiment import compare_runs, final_evaluation, select_threshold, sweep_confidence
+from src.report import Alert, Status
+from src.type_data import (ASCII, DEMO, approve_examples, approved_examples, build_examples, check_settings,
+                           excluded_objects, model_names, preview_examples)
 
 CHANGES = ["wariant", "zrodlo", "obrot", "powiekszenie", "jasnosc", "kontrast", "rozmycie", "szum"]
 
@@ -274,31 +289,164 @@ def ensure_selected(cfg: dict) -> None:
                          "Najpierw: python -m src.pipeline porownanie")
 
 
+def chosen_threshold(cfg: dict, weights: Path) -> float:
+    """Próg wybrany na walidacji dla tych samych wag."""
+    path = results_dir(cfg) / "prog.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"Brak wybranego progu {path}. Najpierw: python -m src.pipeline prog")
+    chosen = json.loads(path.read_text(encoding="utf-8"))
+    if chosen["model_sha256"] != file_digest(weights):
+        raise ValueError("Próg wybrano dla innych wag. Najpierw: python -m src.pipeline prog")
+    return chosen["prog"]
+
+
 def run_final(cfg: dict) -> None:
     ensure_open(cfg)
     if "zestaw" in cfg:
         ensure_selected(cfg)
     weights = trained_weights(cfg)
-    out = results_dir(cfg)
-    if not (out / "prog.json").is_file():
-        raise FileNotFoundError(f"Brak wybranego progu {out / 'prog.json'}. Najpierw: python -m src.pipeline prog")
-    chosen = json.loads((out / "prog.json").read_text(encoding="utf-8"))
-    if chosen["model_sha256"] != file_digest(weights):
-        raise ValueError("Próg wybrano dla innych wag. Najpierw: python -m src.pipeline prog")
+    threshold = chosen_threshold(cfg, weights)
     images = split_images(cfg, "test")
     models = {"douczony": load_model(weights), "bazowy": load_model(cfg["detect"]["model"])}
-    table = final_evaluation(models, images, chosen["prog"], cfg)
-    path = out / "ocena_koncowa.csv"
+    table = final_evaluation(models, images, threshold, cfg)
+    path = results_dir(cfg) / "ocena_koncowa.csv"
     with open(path, "x", encoding="utf-8", newline="") as file:
         table.to_csv(file, index=False)
     print(table.to_string(index=False))
     print("Wynik końcowy zapisany:", path.relative_to(ROOT))
 
 
+def types_results(cfg: dict) -> Path:
+    return ROOT / cfg["paths"]["results"] / cfg["classify"]["run_prefix"]
+
+
+def refuse_set(cfg: dict) -> None:
+    if "zestaw" in cfg:
+        raise ValueError("Kroki typów uruchom bez opcji --zestaw")
+
+
+def ensure_types_open(cfg: dict) -> None:
+    """Dane, nauka i ocena typów są zamknięte z chwilą zapisania oceny."""
+    refuse_set(cfg)
+    path = types_results(cfg) / "ocena_typow.csv"
+    if path.exists():
+        raise FileExistsError(f"Ocena typów już istnieje: {path}. Nowa ocena wymaga innego classify.run_prefix "
+                              "w config.yaml.")
+
+
+def run_type_data(cfg: dict) -> None:
+    ensure_types_open(cfg)
+    print("Obrazki zapisane:", build_examples(cfg).relative_to(ROOT))
+    for path in preview_examples(cfg):
+        print("Podgląd zapisany:", path.relative_to(ROOT))
+
+
+def run_type_approval(cfg: dict) -> None:
+    ensure_types_open(cfg)
+    approve_examples(cfg)
+    print("Zatwierdzone obrazki typów")
+
+
+def run_type_training(cfg: dict) -> None:
+    ensure_types_open(cfg)
+    check_settings(cfg)
+    digest, fits = approved_examples(cfg), {}
+    for name in model_names(cfg):
+        info = model_info(cfg, name, digest)
+        print(f"Model {name}:", "gotowy, pomijam" if info else "nauka")
+        fits[name] = (info or train_type_model(cfg, name, digest))["trafnosc_nauki"]
+    print("Trafność na obrazkach z nauki (nie jest to wynik na nowych przedmiotach):")
+    for name, fit in fits.items():
+        print(f"  {name}: {fit:.0%}" + ("  niedouczony" if fit < cfg["classify"]["min_fit"] else ""))
+
+
+def ready_model(cfg: dict, name: str, digest: str) -> None:
+    """Zatrzymuje pracę, gdy modelu nie ma, jest nieaktualny, niedouczony albo widział wyłączony przedmiot."""
+    info = model_info(cfg, name, digest)
+    if info is None:
+        raise ValueError(f"Brak modelu typów {name} dla bieżących danych i ustawień. "
+                         "Najpierw: python -m src.pipeline typy_trening")
+    if info["trafnosc_nauki"] < cfg["classify"]["min_fit"]:
+        raise ValueError(f"Model typów {name} jest niedouczony: {info['trafnosc_nauki']:.0%} na obrazkach z nauki")
+    seen = set(pd.read_csv(model_dir(cfg, name) / "obrazki.csv")["przedmiot"]) & excluded_objects(cfg, name)
+    if seen:
+        raise ValueError(f"Model typów {name} widział w nauce wyłączony przedmiot: {', '.join(sorted(seen))}")
+
+
+def run_type_evaluation(cfg: dict) -> None:
+    ensure_types_open(cfg)
+    check_settings(cfg)
+    digest = approved_examples(cfg)
+    for name in model_names(cfg):
+        ready_model(cfg, name, digest)
+    table = evaluate_types(cfg)
+    summary, out = summarize_types(cfg, table), types_results(cfg)
+    out.mkdir(parents=True, exist_ok=True)
+    summary.to_csv(out / "podsumowanie.csv", index=False)
+    with open(out / "ocena_typow.csv", "x", encoding="utf-8", newline="") as file:
+        table.to_csv(file, index=False)
+    print(table.to_string(index=False))
+    print(summary.to_string(index=False))
+    print("Ocena typów zapisana:", (out / "ocena_typow.csv").relative_to(ROOT))
+
+
+def draw_alerts(image, alerts: list[Alert]):
+    """Ramki z podpisem: pewność wykrycia, a po niej typ, jeśli był sprawdzany."""
+    picture, size = image.copy(), max(1, round(image.shape[1] / 1280))
+    for alert in alerts:
+        x1, y1, x2, y2 = (round(value) for value in alert.box)
+        text = f"wykryty {alert.confidence:.2f}"
+        if alert.status != Status.DETECTED:
+            text += f", {alert.label or alert.status.value}"
+        text = text.translate(ASCII)
+        cv2.rectangle(picture, (x1 - 4 * size, y1 - 4 * size), (x2 + 4 * size, y2 + 4 * size), (0, 0, 255), size)
+        cv2.putText(picture, text, (x1 - 4 * size, max(12 * size, y1 - 8 * size)), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * size,
+                    (0, 0, 255), size, cv2.LINE_AA)
+    return picture
+
+
+def run_type_demo(cfg: dict) -> None:
+    """Wykrycia na scenie walidacyjnej S2 z typem. Typ nie zmienia wykryć."""
+    refuse_set(cfg)
+    check_settings(cfg)
+    weights = trained_weights(cfg)
+    threshold, enabled = chosen_threshold(cfg, weights), cfg["classify"]["enabled"]
+    if enabled:
+        ready_model(cfg, DEMO, approved_examples(cfg))
+    images = split_images(cfg, "val")
+    detector = load_model(weights)
+    recognizer = load_model(model_dir(cfg, DEMO) / "weights/last.pt") if enabled else None
+    out, preview = types_results(cfg), ROOT / cfg["paths"]["results"] / "podglad_typow"
+    out.mkdir(parents=True, exist_ok=True)
+    preview.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for path in images:
+        image, alerts = read_image(path), []
+        for found in detect_tiled(detector, image, path.name, threshold, cfg):
+            alert, best, certainty = Alert(path.name, found.box, found.confidence), "", ""
+            if enabled:
+                answer = classify_object(recognizer, image, found.box, cfg)
+                best, certainty = answer.najlepsza, round(answer.pewnosc, 4)
+                known = answer.odpowiedz != UNRECOGNIZED
+                alert.status = Status.RECOGNIZED if known else Status.UNRECOGNIZED
+                alert.label = answer.odpowiedz if known else None
+            alerts.append(alert)
+            rows.append([alert.image, *(round(value, 1) for value in alert.box), round(alert.confidence, 4),
+                         alert.status.value, alert.label or "", best, certainty])
+        cv2.imwrite(str(preview / f"demo_{path.stem}.jpg"), draw_alerts(image, alerts))
+    table = pd.DataFrame(rows, columns=["zdjecie", "x1", "y1", "x2", "y2", "pewnosc_wykrycia", "status", "typ", "najlepsza",
+                                        "pewnosc_typu"])
+    table.to_csv(out / "demo_S2.csv", index=False)
+    print(table.to_string(index=False) if rows else "Brak wykryć na zdjęciach walidacyjnych.")
+    print("Demonstracja zapisana:", (out / "demo_S2.csv").relative_to(ROOT))
+
+
 ALL_STEPS = ("zbior", "kafelki", "trening", "prog")
 STEPS = {"podglad": run_preview, "zbior": run_dataset, "kafelki": run_tiles, "trening": run_training,
          "prog": run_threshold, "ocena": run_final, "warianty": run_variants, "zatwierdz": run_approval,
-         "porownanie": run_comparison, "wycinki": run_cutouts}
+         "porownanie": run_comparison, "wycinki": run_cutouts, "typy_dane": run_type_data,
+         "typy_zatwierdz": run_type_approval, "typy_trening": run_type_training,
+         "typy_ocena": run_type_evaluation, "typy_demo": run_type_demo}
 
 
 def main() -> None:

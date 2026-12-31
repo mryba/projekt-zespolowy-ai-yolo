@@ -4,11 +4,12 @@ Katalog `data/` jest ignorowany przez git, z dwoma wyjątkami: ten plik i `label
 
 | Ścieżka | W gicie | Zawartość |
 |---|---|---|
-| `labels/` | tak | etykiety YOLO, opis scen (`sceny.csv`), przegląd ramek (`przeglad.csv`) i obrysy przedmiotów (`wycinki.csv`) |
+| `labels/` | tak | etykiety YOLO, opis scen (`sceny.csv`), przegląd ramek (`przeglad.csv`) i obrysy przedmiotów (`wycinki.csv`, `wycinki_typy.csv`) |
 | `dataset/` | nie | zbiór YOLO zbudowany z materiałów i etykiet (`python -m src.pipeline zbior`) |
 | `dataset_kafelki/` | nie | kafelki 640×640 do treningu (`python -m src.pipeline kafelki`) |
 | `warianty/` | nie | własne warianty zdjęć treningowych (`python -m src.pipeline warianty --zestaw <zestaw>`) |
 | `dataset_kafelki_<zestaw>/` | nie | kafelki z wariantami w zbiorze treningowym |
+| `typy/` | nie | obrazki do nauki rozpoznawania typu (`python -m src.pipeline typy_dane`) |
 | `raw/`, `splits/` | nie | zarezerwowane na kolejne zdjęcia i podziały |
 
 ## Etykiety (`labels/`)
@@ -38,7 +39,7 @@ Jeden wiersz na ramkę: `zdjecie`, `obiekt` (numer linii w etykiecie), `przedmio
 - Numer karty nie opisuje całego kadru. Na S2 (karta FOD_02) oprócz uszczelki leżą butelka i pachołek, a na S3 i S4 są te same dwa przedmioty: karton FOD-03 i fragment bloczka FOD-04.
 - Wąski, czarny przedmiot na S6 to gumowy pasek FOD-06: leży w obszarze zaznaczonym na karcie FOD_06, a jego długość zgadza się ze zdjęciem z linijką (ok. 16 cm). Lista obiektów podaje 11 cm.
 
-## Obrysy przedmiotów (`labels/wycinki.csv`)
+## Obrysy przedmiotów (`labels/wycinki.csv`, `labels/wycinki_typy.csv`)
 
 Jeden wiersz na przedmiot wklejany na zdjęcia treningowe. Współrzędne są w pikselach pełnego zdjęcia z miarką (6000×4000).
 
@@ -49,7 +50,9 @@ Jeden wiersz na przedmiot wklejany na zdjęcia treningowe. Współrzędne są w 
 | `obrys` | punkty wielokąta wokół przedmiotu |
 | `otwory` | wielokąty otworów, przez które widać tło; puste, gdy ich nie ma |
 
-Obrysy ma 14 przedmiotów. Pominięte są FOD-02, 06, 07, 19, 20 i 21, bo są lub mogą być na scenach walidacji i testu, FOD-15 (za cienki) i FOD-17 (przezroczysty).
+W `wycinki.csv` jest 14 przedmiotów. Pominięte są FOD-02, 06, 07, 19, 20 i 21, bo są lub mogą być na scenach walidacji i testu, FOD-15 (za cienki) i FOD-17 (przezroczysty).
+
+`wycinki_typy.csv` ma te same kolumny i obrysy FOD-02, 06, 07, 19, 20 i 21. Służą tylko do nauki rozpoznawania typu, nigdy do nauki wykrywania.
 
 ## Jak powstały etykiety
 

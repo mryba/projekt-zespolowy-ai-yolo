@@ -1,0 +1,23 @@
+zdjecie,wersja,scena,przedmiot,typ,odpowiedz,najlepsza,pewnosc,wynik,punkty
+S1_4k,4k,S1,FOD-01,plastik,plastik,plastik,0.9691,poprawna,1.0
+S2_4k,4k,S2,FOD-20,plastik,kamień,kamień,0.7906,bledna,0.0
+S2_4k,4k,S2,FOD-21,plastik,materiał,materiał,0.9931,bledna,0.0
+S2_4k,4k,S2,FOD-02,materiał,metal,metal,0.8244,bledna,0.0
+S3_4k,4k,S3,FOD-03,drewno,kamień,kamień,0.6038,bledna,0.0
+S3_4k,4k,S3,FOD-04,kamień,drewno,drewno,0.9934,bledna,0.0
+S4_4k,4k,S4,FOD-03,drewno,materiał,materiał,0.6383,bledna,0.0
+S4_4k,4k,S4,FOD-04,kamień,drewno,drewno,0.9754,bledna,0.0
+S5_4k,4k,S5,FOD-05,metal,kamień,kamień,0.8981,bledna,0.0
+S6_4k,4k,S6,FOD-06,materiał,materiał,materiał,0.9871,poprawna,1.0
+S6_4k,4k,S6,FOD-07,kamień,metal,metal,0.998,bledna,0.0
+S1_stream,stream,S1,FOD-01,plastik,materiał,materiał,0.885,bledna,0.0
+S2_stream,stream,S2,FOD-20,plastik,plastik,plastik,0.5127,poprawna,1.0
+S2_stream,stream,S2,FOD-21,plastik,materiał,materiał,0.9404,bledna,0.0
+S2_stream,stream,S2,FOD-02,materiał,drewno,drewno,0.8517,bledna,0.0
+S3_stream,stream,S3,FOD-03,drewno,do rozpoznania,materiał,0.4835,do rozpoznania,0.0
+S3_stream,stream,S3,FOD-04,kamień,drewno,drewno,0.9453,bledna,0.0
+S4_stream,stream,S4,FOD-03,drewno,do rozpoznania,plastik,0.4932,do rozpoznania,0.0
+S4_stream,stream,S4,FOD-04,kamień,drewno,drewno,0.9248,bledna,0.0
+S5_stream,stream,S5,FOD-05,metal,materiał,materiał,0.9363,bledna,0.0
+S6_stream,stream,S6,FOD-06,materiał,do rozpoznania,metal,0.4376,do rozpoznania,0.0
+S6_stream,stream,S6,FOD-07,kamień,metal,metal,0.8289,bledna,0.0

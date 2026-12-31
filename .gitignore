@@ -27,6 +27,11 @@ results/aug_wklejki/*
 !results/aug_wklejki/prog.json
 !results/aug_wklejki/ocena_koncowa.csv
 !results/porownanie_wariantow.csv
+!results/typy/
+results/typy/*
+!results/typy/ocena_typow.csv
+!results/typy/podsumowanie.csv
+!results/typy/demo_S2.csv
 runs/
 # wagi modeli
 *.pt

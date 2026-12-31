@@ -1,6 +1,6 @@
 # Wymagania projektu
 
-Stan na 2026-12-31. Status obejmuje przebiegi `ocena1_bez_cienia`, `aug_przeksztalcenia` i `aug_wklejki`.
+Stan na 2026-12-31. Status obejmuje przebiegi `ocena1_bez_cienia`, `aug_przeksztalcenia` i `aug_wklejki` oraz ocenę typów `typy`.
 
 ✅ gotowe · 🟡 częściowo · ⬜ do zrobienia
 
@@ -24,8 +24,8 @@ Program analizuje zdjęcia lub wybrane klatki nagrań pasa startowego i wskazuje
 | W-07 | Eksperyment: wpływ progu pewności na poprawne i błędne wykrycia | ✅ | tabela na walidacji i wykres w notebooku |
 | W-08 | Porównanie modelu douczonego z modelem bazowym | ✅ | jedna scena testowa, te same kafelki i próg |
 | W-09 | Dobór progu na walidacji, jednorazowa ocena na teście | ✅ | próg 0,5 wybrany na S2, jedna ocena na S6 |
-| W-10 | Rozpoznanie typu w 5 kategoriach z odpowiedzią „do rozpoznania” | ⬜ | następny etap |
-| W-11 | Alert: zdjęcie, ramka, pewność, status, kategoria | 🟡 | struktura w `src/report.py`, bez podłączenia |
+| W-10 | Rozpoznanie typu w 5 kategoriach z odpowiedzią „do rozpoznania” | ✅ | działa, ale nie jest lepsze od zgadywania: 2 z 9 wobec 3 z 9 (4K) |
+| W-11 | Alert: zdjęcie, ramka, pewność, status, kategoria | 🟡 | podłączony w demonstracji na S2 (`results/typy/demo_S2.csv`); bez kroku dla dowolnego zdjęcia |
 | W-12 | Własne warianty zdjęć do nauki i porównanie wyników bez nich i z nimi | ✅ | 2 zestawy po 24 warianty; nie poprawiły wyniku, opis w `docs/metoda_i_eksperyment.md` |
 
 ## Wymagania dotyczące danych
@@ -42,7 +42,7 @@ Pracujemy tylko na danych z `materialy-pasa/`; ręczne etykiety i warianty zdję
 
 ## Typy przedmiotów
 
-Numer jest klasą YOLO.
+Numer jest klasą modelu do rozpoznawania typu. Ten sam podział jest w `config.yaml` (sekcja `classify`).
 
 | Klasa | Kategoria | Obiekty |
 |---|---|---|
@@ -51,8 +51,6 @@ Numer jest klasą YOLO.
 | 2 | drewno (z kartonem) | FOD-03, 09, 18 |
 | 3 | plastik (twardy) | FOD-01, 10, 15, 16, 19, 20, 21 |
 | 4 | materiał (guma, folia, tkanina) | FOD-02, 06, 13, 14, 17, 22 |
-
-Ten podział zastępuje roboczy podział na 6 kategorii z `config.yaml` i `docs/metoda_i_eksperyment.md`.
 
 ## Rezultaty do oddania
 
@@ -73,6 +71,5 @@ Ten podział zastępuje roboczy podział na 6 kategorii z `config.yaml` i `docs/
 
 ## Otwarte pytania
 
-- Czy typy oceniamy tylko na scenie S6, czy na wszystkich 6 scenach?
 - Jak postępować z obiektami spoza danych treningowych? Do uzgodnienia z prowadzącym.
 - Czy notebook ma mieć 6 sekcji i mapę anomalii z gałęzi `notebook-struktura-i-mapa-anomalii`?

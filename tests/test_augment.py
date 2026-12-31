@@ -379,3 +379,11 @@ def test_pasted_set_is_repeatable(cutouts, tmp_path):
 def test_cutout_preview_shows_objects(cutouts):
     image = cv2.imread(str(augment.preview_cutouts(cutouts)))
     assert green(image).any()
+
+
+def test_outlines_are_read_from_given_file(cutouts, tmp_path):
+    (tmp_path / "labels/wycinki.csv").rename(tmp_path / "labels/inne.csv")
+    loaded = augment.read_cutouts(cutouts, tmp_path / "labels/inne.csv", set())
+    assert list(loaded) == list(FILES)
+    with pytest.raises(ValueError, match="FOD-08"):
+        augment.read_cutouts(cutouts, tmp_path / "labels/inne.csv", {"FOD-08"})
